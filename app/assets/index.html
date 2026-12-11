@@ -37,12 +37,13 @@
                 background: var(--card); border: 1px solid var(--faint); box-shadow: 0 2px 10px var(--shadow); transition: all .2s; }
   .mode svg { width: 26px; height: 26px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .mode:active .disc { transform: scale(.94); }
-  body.listen .mode .disc { background: var(--accent); border-color: var(--accent); box-shadow: 0 3px 12px rgba(123,47,58,.3); }
-  body.listen .mode svg { stroke: var(--card); }
+  body.listen #modeBtn .disc, body.sing #singBtn .disc { background: var(--accent); border-color: var(--accent); box-shadow: 0 3px 12px rgba(123,47,58,.3); }
+  body.listen #modeBtn svg, body.sing #singBtn svg { stroke: var(--card); }
 
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 480px; margin: 0 auto; padding: 10px 20px 10px; }
   .view { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; }
   body.listen #toneView, body:not(.listen) #listenView { display: none; }
+  body.sing #toneView, body.sing #listenView, body.sing .instpill, body:not(.sing) #singView { display: none !important; }
   body.inst .chromOnly, body:not(.inst) .instOnly { display: none !important; }
 
   /* instrument pill */
@@ -137,6 +138,35 @@
   .lstrings button.lock { box-shadow: 0 0 0 3px var(--card), 0 0 0 4.5px var(--accent); }
   @media (max-height: 640px) { .help, .tip { display: none; } .lstrings button { width: 40px; height: 40px; } }
 
+  /* singing trainer */
+  .tabs { flex: none; display: flex; background: var(--card); border: 1px solid var(--faint); border-radius: 999px; padding: 3px; margin-bottom: 6px; box-shadow: 0 2px 8px var(--shadow); }
+  .tabs button { border: none; background: none; padding: 5px 16px; border-radius: 999px; font-size: 16px; }
+  .tabs button.on { background: var(--accent); color: var(--card); }
+  .prompt { flex: none; font-size: clamp(24px, 4.2vh, 32px); font-weight: 500; text-align: center; line-height: 1.15; }
+  .psub { flex: none; font-style: italic; color: var(--soft); text-align: center; font-size: 17px; }
+  .psub sub, .prompt sub { font-size: .6em; vertical-align: baseline; }
+  .ladder .semi { stroke: var(--rule); stroke-width: 1; }
+  .ladder .semi.c { stroke: var(--faint); }
+  .ladder .tone { stroke: var(--soft); stroke-width: 2; }
+  .ladder .tone.cur { stroke: var(--accent); stroke-width: 2.5; }
+  .ladder .tone.done { stroke: var(--green); stroke-width: 2.5; }
+  .ladder .band { fill: var(--green); opacity: .2; }
+  .ladder text { dominant-baseline: central; }
+  .ladder .tl { font-size: 17px; text-anchor: end; fill: var(--soft); }
+  .ladder .tl.cur { fill: var(--accent); } .ladder .tl.done { fill: var(--green); }
+  .ladder .deg { font-size: 14px; font-style: italic; fill: var(--faint); }
+  .ladder .trail { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+  .ladder .vdot { fill: var(--accent); } .ladder .vdot.ok { fill: var(--green); } .ladder .vdot.off { opacity: 0; }
+  .singbar { flex: none; display: flex; gap: 8px; justify-content: center; margin-bottom: 4px; }
+  .sbtn { background: var(--card); border: 1px solid var(--faint); border-radius: 999px; padding: 8px 13px; font-size: 16px; box-shadow: 0 2px 6px var(--shadow); white-space: nowrap; }
+  .sbtn.next { color: var(--accent); }
+  .sbtn:active { transform: scale(.97); }
+  .score { flex: none; text-align: center; font-size: 14px; font-style: italic; color: var(--faint); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 4px 8px; }
+  .chip { background: var(--card); border: 1px solid var(--rule); border-radius: 999px; padding: 7px 14px; font-size: 16px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: var(--card); }
+  @media (max-height: 640px) { .score, .psub { display: none; } .singbar .sbtn { padding: 6px 11px; } }
+
   /* instrument picker: a sheet that rises from the bottom */
   .sheet { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
   .sheet .backdrop { position: absolute; inset: 0; background: rgba(43,34,28,.35); opacity: 0; transition: opacity .25s; }
@@ -173,6 +203,11 @@
 <body>
 <header>
   <h1>Tonus</h1>
+  <button class="mode" id="singBtn" onclick="toggleSing()" aria-label="singing trainer">
+    <span class="disc">
+      <svg viewBox="0 0 24 24"><ellipse cx="7.5" cy="17.5" rx="3" ry="2.3"/><path d="M10.5 17.5V5.5l5 1.6"/><path d="M17 11.2a3.2 3.2 0 0 1 0 4.6"/><path d="M19.4 9a6.4 6.4 0 0 1 0 9"/></svg>
+    </span>
+  </button>
   <button class="mode" id="modeBtn" onclick="toggleListen()" aria-label="listen with the microphone">
     <span class="disc">
       <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></svg>
@@ -203,6 +238,20 @@
     <div class="lstrings instOnly" id="lstrings"></div>
     <div class="err" id="err" hidden></div>
     <div class="help" id="help">one note at a time · close to the phone</div>
+  </section>
+  <section class="view" id="singView">
+    <div class="tabs"><button id="tabInt" onclick="setDrill('int')">Intervals</button><button id="tabChord" onclick="setDrill('chord')">Chord tones</button></div>
+    <div class="prompt" id="prompt"></div>
+    <div class="psub" id="psub"></div>
+    <div class="fill"><svg class="ladder" id="ladder" viewBox="0 0 300 220"></svg></div>
+    <div class="lstrings" id="chips"></div>
+    <div class="status" id="sstatus"></div>
+    <div class="singbar">
+      <button class="sbtn" onclick="playPrompt()">↺ again</button>
+      <button class="sbtn" id="setBtn" onclick="openSingSettings()"></button>
+      <button class="sbtn next" onclick="skipExercise()">next ›</button>
+    </div>
+    <div class="score" id="score"></div>
   </section>
 </main>
 
@@ -294,13 +343,15 @@ let octave = Number.isInteger(saved.octave) ? saved.octave : 4;
 let instId = PRO && byId(saved.inst) ? saved.inst : null;           // null = chromatic
 let tuning = Number.isInteger(saved.tuning) ? saved.tuning : 0;
 let str = Number.isInteger(saved.str) ? saved.str : 0;        // selected string (tone mode)
-let playing = false, listening = false;
+let playing = false, listening = false, singing = false;
+let singCfg = Object.assign({ voice: "alto", ints: [3, 4, 5, 7, 12], dir: "up", chords: ["maj", "min"], mode: "call", drill: "int" }, saved.sing || {});
+let singStats = { right: 0, streak: 0, best: saved.singBest || 0 };
 let lock = -1, target = -1, tuned = new Set(), inTuneSince = 0;  // listen-mode string guidance
 const inst = () => instId && byId(instId);
 const tun = () => inst().tunings[Math.min(tuning, inst().tunings.length - 1)];
 const strings = () => tun()[1].split(" ").map(parseNote);
 const num = i => strings().length - i;                       // string number: highest-pitched side is 1
-function save() { localStorage.setItem(KEY, JSON.stringify({ note, octave, inst: instId, tuning, str })); }
+function save() { localStorage.setItem(KEY, JSON.stringify({ note, octave, inst: instId, tuning, str, sing: singCfg, singBest: singStats.best })); }
 
 // ---------- sound: warm, overtone-rich voices (a phone speaker can't play deep bass, but the ear
 // hears a low note's true pitch from its overtones, so low strings stay audible at exact pitch) ----------
@@ -443,7 +494,10 @@ function openPicker() {
   if (inst()) showTunings(instId); else showInstruments();
   document.getElementById("sheet").classList.add("open");
 }
-function closePicker() { document.getElementById("sheet").classList.remove("open"); }
+function closePicker() {
+  document.getElementById("sheet").classList.remove("open");
+  if (singing && singDirty) { singDirty = false; newExercise(); }
+}
 const pickerOpen = () => document.getElementById("sheet").classList.contains("open");
 function showInstruments() {
   document.getElementById("ptitle").innerHTML = "Instrument";
@@ -511,24 +565,23 @@ function detectPitch(buf, sampleRate, minF = 50, maxF = 1500) {
   return { freq: sampleRate / better, clarity: 1 - s1, rms };
 }
 // lowest pitch worth listening for: a bit under the lowest string (bass B0 ≈ 31 Hz), else 50 Hz
-function minListenF() { return inst() ? Math.max(25, Math.min(...strings().map(s => s.f)) * 0.7) : 50; }
+function minListenF() { if (singing) return 60; return inst() ? Math.max(25, Math.min(...strings().map(s => s.f)) * 0.7) : 50; }
 
 // ---------- listening ----------
 let stream = null, analyser = null, micSrc = null, frame = null, buf = null, recent = [], quietSince = 0;
 async function startListen() {
   stopTone();
   const err = document.getElementById("err"); err.hidden = true;
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    err.textContent = "This browser can't use the microphone here."; err.hidden = false; return;
-  }
+  const fail = msg => { err.textContent = msg; err.hidden = false; if (singing) document.getElementById("sstatus").textContent = msg; };
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fail("This browser can't use the microphone here."); return; }
   try {
     session("play-and-record");
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const ec = singing && singCfg.mode === "drone";     // drone: let the phone cancel its own sound from the mic
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: ec, noiseSuppression: false, autoGainControl: false } });
   } catch (e) {
-    err.textContent = "Microphone access is needed to listen — allow it in your phone's settings for this app.";
-    err.hidden = false; stream = null; return;
+    fail("Microphone access is needed to listen — allow it in your phone's settings for this app."); stream = null; return;
   }
-  if (!listening) { stream.getTracks().forEach(t => t.stop()); stream = null; return; }  // user left while the prompt was open
+  if (!listening && !singing) { stream.getTracks().forEach(t => t.stop()); stream = null; return; }  // user left while the prompt was open
   const c = audio();
   micSrc = c.createMediaStreamSource(stream);
   analyser = c.createAnalyser(); analyser.fftSize = 4096;
@@ -551,9 +604,11 @@ function loop() {
   if (p) {
     recent.push(p.freq); if (recent.length > 5) recent.shift();
     const sorted = [...recent].sort((a, b) => a - b);
-    showPitch(sorted[Math.floor(sorted.length / 2)], now);       // median of the last few readings: steadier needle
+    const med = sorted[Math.floor(sorted.length / 2)];             // median of the last few readings: steadier needle
+    singing ? singHear(med, now) : showPitch(med, now);
     quietSince = now;
-  } else if (now - quietSince > 700) { recent = []; showPitch(null); }
+  } else if (singing) { if (now - quietSince > 700) recent = []; singHear(null, now); }
+  else if (now - quietSince > 700) { recent = []; showPitch(null); }
   frame = requestAnimationFrame(loop);
 }
 // which string is being played: the locked one, or whichever is closest in pitch
@@ -612,22 +667,251 @@ function setNeedle(cents) {
   document.getElementById("needle").style.transform = `rotate(${a}deg)`;
 }
 function lockString(i) { lock = lock === i ? -1 : i; target = lock; showPitch(null); }
-function toggleListen() {
-  listening = !listening;
+// three modes: tones (default), listen (tuner), sing (trainer)
+function setMode(m) {
+  const hadMic = listening || singing;
+  if (singing && m !== "sing") stopSing();
+  stopTone();
+  listening = m === "listen"; singing = m === "sing";
   document.body.classList.toggle("listen", listening);
+  document.body.classList.toggle("sing", singing);
   document.getElementById("modeBtn").setAttribute("aria-label", listening ? "back to tones" : "listen with the microphone");
-  listening ? startListen() : (stopListen(), session("playback"));
+  document.getElementById("singBtn").setAttribute("aria-label", singing ? "back to tones" : "singing trainer");
+  if (listening || singing) { if (!hadMic) startListen(); } else if (hadMic) { stopListen(); session("playback"); }
   if (listening) showPitch(null);
+  if (singing) startSing();
   render();
 }
-function stopAll() { stopTone(); if (listening) toggleListen(); }
+function toggleListen() { setMode(listening ? "tone" : "listen"); }
+function toggleSing() {
+  if (!PRO) {                       // Standard: the trainer is a Pro feature
+    document.getElementById("ptitle").innerHTML = "Singing trainer";
+    document.getElementById("pback").style.visibility = "hidden";
+    document.getElementById("plist").innerHTML = `<div class="pronote">Interval and chord-tone singing practice, with a live trace of your voice, comes with <b>Tonus Pro</b>.</div>`;
+    document.getElementById("sheet").classList.add("open"); return;
+  }
+  setMode(singing ? "tone" : "sing");
+}
+function stopAll() { stopTone(); if (listening || singing) setMode("tone"); }
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopAll(); });
 function handleBack() {
   if (pickerOpen()) { closePicker(); return true; }
-  if (listening) { toggleListen(); return true; }
+  if (listening || singing) { setMode("tone"); return true; }
   if (playing) { stopTone(); return true; }
   return false;
 }
+
+// ---------- singing trainer (Pro): intervals and chord tones ----------
+const INTERVALS = [
+  [1, "minor 2nd"], [2, "major 2nd"], [3, "minor 3rd"], [4, "major 3rd"], [5, "perfect 4th"], [6, "tritone"],
+  [7, "perfect 5th"], [8, "minor 6th"], [9, "major 6th"], [10, "minor 7th"], [11, "major 7th"], [12, "octave"]];
+const intName = n => INTERVALS.find(x => x[0] === n)[1];
+const CHORDS = {
+  maj: ["major", [0, 4, 7]], min: ["minor", [0, 3, 7]], dom7: ["dominant 7th", [0, 4, 7, 10]], maj7: ["major 7th", [0, 4, 7, 11]],
+  min7: ["minor 7th", [0, 3, 7, 10]], sus4: ["sus4", [0, 5, 7]], dim: ["diminished", [0, 3, 6]], aug: ["augmented", [0, 4, 8]] };
+const DEGREE = { 0: ["R", "root"], 3: ["♭3", "minor 3rd"], 4: ["3", "3rd"], 5: ["4", "4th"], 6: ["♭5", "flat 5th"],
+                 7: ["5", "5th"], 8: ["♯5", "sharp 5th"], 10: ["♭7", "flat 7th"], 11: ["7", "major 7th"] };
+const VOICE_RANGE = { soprano: [60, 79], alto: [53, 72], tenor: [48, 67], bass: [40, 60] };   // comfortable, as MIDI notes
+const midiF = m => A4 * Math.pow(2, (m - 69) / 12);
+const pc = m => NAMES[((m % 12) + 12) % 12];
+const nameOct = m => `${acc(pc(m))}<sub>${Math.floor(m / 12) - 1}</sub>`;
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const HOLD = 600, TOL = 15;        // hold a note this long (ms), within this many cents — voices waver, so looser than for strings
+
+let ex = null, holdSince = 0, lastHeard = 0, trail = [], quietUntil = 0, nextTimer = null, singSounds = [], singDirty = false;
+let ladderY = null, ladderL = null;
+
+// the trainer's own notes: the warm voice, one oscillator per note
+function singNote(m, at, dur, g) {
+  const c = audio(), t = c.currentTime + at, f = midiF(m), a = harmonics(f, VOICES.warm, c.sampleRate);
+  const imag = new Float32Array(a.length + 1); a.forEach((x, k) => imag[k + 1] = x);
+  const osc = c.createOscillator(), filt = c.createBiquadFilter(), out = c.createGain();
+  osc.setPeriodicWave(c.createPeriodicWave(new Float32Array(a.length + 1), imag));
+  osc.frequency.value = f; filt.type = "lowpass"; filt.frequency.value = Math.min(4000, Math.max(900, f * 5));
+  out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(g, t + 0.06);
+  osc.connect(filt); filt.connect(out); out.connect(c.destination); osc.start(t);
+  if (dur) { out.gain.setValueAtTime(g, t + dur); out.gain.linearRampToValueAtTime(0, t + dur + 0.2); osc.stop(t + dur + 0.25); }
+  singSounds.push({ osc, out });
+}
+function stopSingSound() {
+  if (!ctx) { singSounds = []; return; }
+  const t = ctx.currentTime;
+  singSounds.forEach(({ osc, out }) => {
+    out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0, t + 0.08);
+    try { osc.stop(t + 0.1); } catch (e) {}
+  });
+  singSounds = [];
+}
+// play the question: the root note, or the chord rolled upward then held. In drone mode it keeps sounding (headphones!)
+function playPrompt() {
+  if (!ex) return;
+  stopSingSound();
+  const drone = singCfg.mode === "drone";
+  let len = 0;
+  if (ex.kind === "int") {
+    if (drone) singNote(ex.tones[0], 0, null, 0.16); else { singNote(ex.tones[0], 0, 1.4, 0.32); len = 1.4; }
+  } else {
+    const n = ex.tones.length;
+    if (drone) ex.tones.forEach(m => singNote(m, 0, null, 0.12));
+    else { ex.tones.forEach((m, i) => singNote(m, i * 0.45, (n - i) * 0.45 + 1.1, 0.24)); len = n * 0.45 + 1.1; }
+  }
+  quietUntil = drone ? 0 : performance.now() + len * 1000 + 300;   // don't mistake our own note for your voice
+  renderSing();
+}
+function hearNote(m) {
+  if (singCfg.mode !== "drone") stopSingSound();
+  singNote(m, 0, 0.9, 0.3); quietUntil = Math.max(quietUntil, performance.now() + 1200);
+}
+function newExercise(force = {}) {
+  clearTimeout(nextTimer);
+  const [lo, hi] = VOICE_RANGE[singCfg.voice];
+  if (singCfg.drill === "int") {
+    const iv = force.iv ?? pick(singCfg.ints);
+    const down = force.down ?? (singCfg.dir === "down" || (singCfg.dir === "both" && Math.random() < 0.5));
+    const root = force.root ?? (down ? randInt(lo + iv, hi) : randInt(lo, hi - iv));
+    ex = { kind: "int", iv, down, tones: [root, root + (down ? -iv : iv)], step: 1 };
+  } else {
+    const id = force.chord ?? pick(singCfg.chords), [name, st] = CHORDS[id];
+    const root = force.root ?? randInt(lo, hi - st[st.length - 1]);
+    ex = { kind: "chord", id, name, st, tones: st.map(x => root + x), step: 0 };
+  }
+  ex.done = new Set(); ex.finished = false; holdSince = 0; trail = [];
+  drawLadder(); playPrompt();
+}
+function skipExercise() { if (ex && !ex.finished) singStats.streak = 0; newExercise(); }
+function setDrill(d) { singCfg.drill = d; save(); newExercise(); }
+const promptLine = () => !ex ? "" : ex.kind === "int"
+  ? `now sing the ${intName(ex.iv)} ${ex.down ? "below" : "above"}`
+  : `sing the ${DEGREE[ex.st[ex.step]][1]} · ${acc(pc(ex.tones[ex.step]))}`;
+
+// every frame while singing: how close you are to the note you're aiming for
+function singHear(f, now = performance.now()) {
+  if (!ex) return;
+  if (f && now < quietUntil) f = null;
+  const st = document.getElementById("sstatus");
+  if (f && !ex.finished) {
+    const m = 69 + 12 * Math.log2(f / A4), tgt = ex.tones[ex.step];
+    let d = (m - tgt) * 100; const oct = Math.round(d / 1200); d -= oct * 1200;   // an octave up or down still counts
+    trail.push({ t: now, m: tgt + d / 100 });
+    lastHeard = now;
+    const ok = Math.abs(d) <= TOL;
+    if (ok) { if (!holdSince) holdSince = now; if (now - holdSince >= HOLD) { stepDone(now); drawTrail(now); return; } }
+    else holdSince = 0;
+    const where = oct ? ` <i>· an octave ${oct < 0 ? "below" : "above"}, that counts</i>` : "";
+    st.innerHTML = (ok ? "hold it…" : Math.abs(d) > 60 ? (d < 0 ? "too low — go up" : "too high — come down")
+      : (d < 0 ? "a little flat — up a touch" : "a little sharp — down a touch")) + where;
+    st.className = "status " + (ok ? "intune" : "off");
+  } else {
+    trail.push({ t: now, m: null });
+    if (now - lastHeard > 300) holdSince = 0;
+    if (!ex.finished && now - lastHeard > 900) {
+      st.innerHTML = now < quietUntil ? "listen…" : promptLine(); st.className = "status";
+    }
+  }
+  drawTrail(now);
+}
+function stepDone(now) {
+  ex.done.add(ex.step); holdSince = 0;
+  const st = document.getElementById("sstatus");
+  if (ex.kind === "chord" && ex.step < ex.tones.length - 1) {
+    ex.step++; drawLadder(); renderSing();
+    st.innerHTML = `✓ now the ${DEGREE[ex.st[ex.step]][1]}`; st.className = "status intune"; return;
+  }
+  ex.finished = true; singStats.right++; singStats.streak++; singStats.best = Math.max(singStats.best, singStats.streak); save();
+  drawLadder(); renderSing();
+  st.innerHTML = "✓ " + pick(["beautiful", "lovely", "spot on", "well sung", "sweetly done"]); st.className = "status intune";
+  stopSingSound();                                    // reward: hear what you just sang, all together
+  if (ex.kind === "int") ex.tones.forEach(m => singNote(m, 0.15, 1.3, 0.22));
+  else ex.tones.forEach(m => singNote(m, 0.15, 1.5, 0.18));
+  quietUntil = now + 2000;
+  nextTimer = setTimeout(() => newExercise(), 2600);
+}
+function renderSing() {
+  if (!ex) return;
+  document.getElementById("tabInt").classList.toggle("on", ex.kind === "int");
+  document.getElementById("tabChord").classList.toggle("on", ex.kind === "chord");
+  document.getElementById("prompt").innerHTML = ex.kind === "int"
+    ? `Sing a ${intName(ex.iv)} ${ex.down ? "down" : "up"}` : `${acc(pc(ex.tones[0]))} ${ex.name}`;
+  document.getElementById("psub").innerHTML = ex.kind === "int" ? `from ${nameOct(ex.tones[0])}` : "sing each note, root upward";
+  document.getElementById("chips").innerHTML = ex.tones.map((m, i) => {
+    const label = ex.kind === "int" ? (i === 0 ? acc(pc(m)) : ex.finished ? acc(pc(m)) : "?") : acc(DEGREE[ex.st[i]][0]);
+    const cls = (ex.done.has(i) ? "done " : "") + (i === ex.step && !ex.finished ? "on" : "");
+    return `<button class="${cls}" onclick="hearNote(${m})" aria-label="hear this note">${label}</button>`;
+  }).join("");
+  const st = document.getElementById("sstatus");
+  if (!ex.finished && !ex.done.size) { st.innerHTML = performance.now() < quietUntil ? "listen…" : promptLine(); st.className = "status"; }
+  document.getElementById("setBtn").innerHTML = `${cap(singCfg.voice)} · ${singCfg.mode === "drone" ? "drone" : "call &amp; response"}`;
+  document.getElementById("score").textContent = `${singStats.right} right · streak ${singStats.streak} · best ${singStats.best}`;
+}
+// the ladder: a line per semitone, the notes to sing marked, your voice drawn as a moving trail
+function drawLadder() {
+  let lo = Math.min(...ex.tones) - 2, hi = Math.max(...ex.tones) + 2;
+  if (hi - lo < 10) { const p = Math.ceil((10 - (hi - lo)) / 2); lo -= p; hi += p; }
+  const y = m => 12 + (hi - m) / (hi - lo) * 196;
+  let s = "";
+  for (let m = lo; m <= hi; m++) s += `<line class="semi ${m % 12 === 0 ? "c" : ""}" x1="78" x2="292" y1="${y(m).toFixed(1)}" y2="${y(m).toFixed(1)}"/>`;
+  ex.tones.forEach((m, i) => {
+    const cur = i === ex.step && !ex.finished, cls = ex.done.has(i) ? "done" : cur ? "cur" : "";
+    if (cur) s += `<rect class="band" x="78" width="214" y="${y(m + TOL / 100).toFixed(1)}" height="${(y(m - TOL / 100) - y(m + TOL / 100)).toFixed(1)}"/>`;
+    const hidden = ex.kind === "int" && i === 1 && !ex.finished;
+    const deg = ex.kind === "int" ? (i === 0 ? "root" : "") : DEGREE[ex.st[i]][0];
+    s += `<line class="tone ${cls}" x1="78" x2="292" y1="${y(m).toFixed(1)}" y2="${y(m).toFixed(1)}"/>
+      <text class="tl ${cls}" x="70" y="${y(m).toFixed(1)}">${hidden ? "?" : accSvg(pc(m)) + (Math.floor(m / 12) - 1)}</text>
+      <text class="deg" x="4" y="${y(m).toFixed(1)}">${accSvg(deg)}</text>`;
+  });
+  s += `<path id="trail" class="trail" d=""/><circle id="vdot" class="vdot off" r="6" cx="292" cy="-20"/>`;
+  document.getElementById("ladder").innerHTML = s;
+  ladderY = y; ladderL = { lo, hi };
+}
+function drawTrail(now) {
+  if (!ladderY) return;
+  trail = trail.filter(p => now - p.t < 4000);
+  let d = "", pen = false, lastY = null;
+  for (const p of trail) {
+    if (p.m === null) { pen = false; lastY = null; continue; }
+    const yy = ladderY(Math.max(ladderL.lo - 0.4, Math.min(ladderL.hi + 0.4, p.m))), x = 292 - (now - p.t) / 4000 * 214;
+    d += `${pen ? "L" : "M"}${x.toFixed(1)} ${yy.toFixed(1)}`; pen = true; lastY = yy;
+  }
+  document.getElementById("trail").setAttribute("d", d);
+  const dot = document.getElementById("vdot");
+  dot.setAttribute("cy", lastY === null ? -20 : lastY.toFixed(1));
+  dot.setAttribute("class", "vdot" + (lastY === null ? " off" : holdSince ? " ok" : ""));
+}
+// practice settings, in the same bottom sheet as the instrument picker
+function openSingSettings() {
+  document.getElementById("ptitle").innerHTML = "Practice<i>your voice, what to sing, and how</i>";
+  document.getElementById("pback").style.visibility = "hidden";
+  const chip = (on, label, call) => `<button class="chip ${on ? "on" : ""}" onclick="${call}">${label}</button>`;
+  let s = `<div class="grp">your voice</div><div class="chips">` +
+    Object.keys(VOICE_RANGE).map(v => chip(singCfg.voice === v, cap(v), `setSing('voice','${v}')`)).join("") + `</div>`;
+  if (singCfg.drill === "int") {
+    s += `<div class="grp">intervals</div><div class="chips">` +
+      INTERVALS.map(([n, name]) => chip(singCfg.ints.includes(n), name, `flipSing('ints',${n})`)).join("") + `</div>`;
+    s += `<div class="grp">direction</div><div class="chips">` +
+      [["up", "up"], ["down", "down"], ["both", "both ways"]].map(([v, l]) => chip(singCfg.dir === v, l, `setSing('dir','${v}')`)).join("") + `</div>`;
+  } else {
+    s += `<div class="grp">chords</div><div class="chips">` +
+      Object.entries(CHORDS).map(([id, [name]]) => chip(singCfg.chords.includes(id), name, `flipSing('chords','${id}')`)).join("") + `</div>`;
+  }
+  s += `<div class="grp">while you sing</div><div class="chips">` +
+    chip(singCfg.mode === "call", "play, then listen", `setSing('mode','call')`) +
+    chip(singCfg.mode === "drone", "keep the drone · headphones", `setSing('mode','drone')`) + `</div>`;
+  document.getElementById("plist").innerHTML = s;
+  document.getElementById("sheet").classList.add("open");
+}
+function setSing(k, v) {
+  const was = singCfg[k]; singCfg[k] = v; singDirty = true; save(); openSingSettings();
+  if (k === "mode" && was !== v && stream) { stopListen(); startListen(); }   // drone mode turns on echo cancelling
+}
+function flipSing(k, v) {
+  const a = singCfg[k], i = a.indexOf(v);
+  if (i >= 0) { if (a.length > 1) a.splice(i, 1); } else a.push(v);
+  singDirty = true; save(); openSingSettings();
+}
+function startSing() { newExercise(); }
+function stopSing() { clearTimeout(nextTimer); stopSingSound(); ex = null; trail = []; ladderY = null; }
 
 // ---------- drawing ----------
 function wedge(cx, cy, r0, r1, a0, a1) {

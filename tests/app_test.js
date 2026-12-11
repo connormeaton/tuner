@@ -20,11 +20,11 @@ const param = v => ({ value: v, setValueAtTime(x) { this.value = x; }, linearRam
   setTargetAtTime(x) { this.value = x; log.push(["glide", x]); }, cancelScheduledValues() {} });
 global.window = { AudioContext: function () {
   return { currentTime: 0, state: "running", destination: {}, resume() {},
-    createOscillator() { const o = { type: "", frequency: param(0), connect() {}, setPeriodicWave(w) { o.wave = w; lastWave = w; }, start() { log.push(["start", o.frequency.value]); }, stop() { log.push(["stop"]); } }; return o; },
+    createOscillator() { const o = { type: "", frequency: param(0), connect() {}, setPeriodicWave(w) { o.wave = w; lastWave = w; }, start() { o.started = true; log.push(["start", o.frequency.value]); }, stop() { if (!o.started) throw new Error("InvalidStateError: stop before start"); log.push(["stop"]); } }; return o; },
     createPeriodicWave(real, imag) { return { real, imag }; },
     createBiquadFilter() { return { type: "", Q: { value: 0 }, frequency: { value: 0, setTargetAtTime(x) { this.value = x; } }, connect() {} }; },
     createBuffer(ch, n, sr) { const d = new Float32Array(n); return { length: n, sampleRate: sr, getChannelData: () => d }; },
-    createBufferSource() { const b = { buffer: null, connect() {}, start() { log.push(["pluck"]); lastPluck = b.buffer; }, stop() {} }; return b; },
+    createBufferSource() { const b = { buffer: null, connect() {}, start() { b.started = true; log.push(["pluck"]); lastPluck = b.buffer; }, stop() { if (!b.started) throw new Error("InvalidStateError: stop before start"); } }; return b; },
     createGain() { return { gain: param(1), connect() {} }; },
     sampleRate: 48000,
     createMediaStreamSource() { return { connect() {}, disconnect() {} }; },
@@ -161,6 +161,58 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     stopTone();
     pickInstrument(null); check("Chromatic brings back the circle and piano", !document.body.classList.contains("inst") && els.instBtn.innerHTML.includes("Chromatic"));
   `);
+  // ---- singing trainer ----
+  navigator.mediaDevices.getUserMedia = () => new Promise(() => {});   // mic prompt left open: no live audio in these checks
+  peek(`
+    pickInstrument(null);
+    toggleSing();
+    check("the note button opens the singing trainer", singing && document.body.classList.contains("sing") && !listening && ex && ex.kind === "int");
+    check("intervals data: major 3rd = 4 semitones, perfect 5th = 7, octave = 12", intName(4) === "major 3rd" && intName(7) === "perfect 5th" && intName(12) === "octave");
+    let inRange = true;
+    for (const v of Object.keys(VOICE_RANGE)) { singCfg.voice = v; singCfg.dir = "both"; singCfg.ints = INTERVALS.map(x => x[0]);
+      for (let k = 0; k < 200; k++) { newExercise(); const [lo, hi] = VOICE_RANGE[v]; if (!ex.tones.every(m => m >= lo && m <= hi)) inRange = false; } }
+    check("every interval, up or down, stays inside each voice's range (800 tries)", inRange);
+    singCfg.voice = "alto"; singCfg.dir = "up"; singCfg.ints = [3, 4, 5, 7, 12];
+    newExercise({ iv: 4, down: false, root: 57 });
+    check("A3, sing a major 3rd up → target C♯4", ex.tones[1] === 61 && els.prompt.innerHTML.includes("major 3rd up") && els.psub.innerHTML.includes("A"));
+    check("the answer stays hidden until you sing it", els.ladder.innerHTML.includes(">?<") && els.chips.innerHTML.includes(">?<"));
+    check("the root note plays first, and the mic ignores it while it sounds", quietUntil > performance.now() && els.sstatus.innerHTML === "listen…");
+    singHear(midiF(61), 1000); check("while the note is playing, your voice isn't scored", ex.done.size === 0 && holdSince === 0);
+    quietUntil = 0;
+    singHear(midiF(61) * Math.pow(2, -40 / 1200), 1000); check("40 cents flat: a little flat — up a touch", els.sstatus.innerHTML.startsWith("a little flat"));
+    singHear(midiF(57), 1100); check("singing the root instead: too low — go up", els.sstatus.innerHTML.startsWith("too low"));
+    singHear(midiF(61) * Math.pow(2, 8 / 1200), 2000); check("within 15 cents: hold it…", els.sstatus.innerHTML.startsWith("hold it") && els.sstatus.className.includes("intune"));
+    singHear(midiF(61), 2700);
+    check("held 0.6 s → correct, scored, answer revealed", ex.finished && singStats.right === 1 && singStats.streak === 1 && !els.ladder.innerHTML.includes(">?<") && els.sstatus.innerHTML.startsWith("✓"));
+    check("your voice is drawn on the ladder", els.trail.d && els.trail.d.startsWith("M"));
+    clearTimeout(nextTimer);
+    newExercise({ iv: 7, down: false, root: 57 }); quietUntil = 0;
+    singHear(midiF(52), 1000); singHear(midiF(52), 1700);
+    check("a 5th sung an octave low still counts", ex.finished && singStats.streak === 2);
+    clearTimeout(nextTimer);
+    newExercise({ iv: 5, root: 57 }); skipExercise(); check("skipping resets the streak", singStats.streak === 0 && singStats.best === 2);
+    clearTimeout(nextTimer);
+    setDrill("chord"); newExercise({ chord: "maj", root: 50 }); quietUntil = 0;
+    check("D major: D3 F♯3 A3, tabs switch", ex.tones.join() === "50,54,57" && els.prompt.innerHTML.includes("major") && els.tabChord.classList.contains("on"));
+    check("asks for the root first", els.chips.innerHTML.includes('class=" on"') || els.chips.innerHTML.includes('class="on"') || els.chips.innerHTML.includes(' on"'));
+    singHear(midiF(50), 5000); singHear(midiF(50), 5700);
+    check("root done → asks for the 3rd", ex.step === 1 && els.sstatus.innerHTML.includes("now the 3rd"));
+    singHear(midiF(54), 6000); singHear(midiF(54), 6700); singHear(midiF(57), 7000); singHear(midiF(57), 7700);
+    check("root, 3rd, 5th in turn → chord complete", ex.finished && ex.done.size === 3 && els.chips.innerHTML.split("done").length === 4);
+    clearTimeout(nextTimer);
+    newExercise({ chord: "dom7", root: 48 }); check("C7 has four notes with a ♭7", ex.tones.join() === "48,52,55,58" && els.chips.innerHTML.includes("♭"));
+    clearTimeout(nextTimer);
+    openSingSettings();
+    check("practice settings: voices, chord types, drone option", els.plist.innerHTML.includes("Soprano") && els.plist.innerHTML.includes("dominant 7th") && els.plist.innerHTML.includes("headphones"));
+    flipSing("chords", "maj"); flipSing("chords", "min");
+    check("you can't untick the last chord type", singCfg.chords.join() === "min");
+    setSing("voice", "bass"); closePicker(); clearTimeout(nextTimer);
+    check("closing settings starts a new exercise in the new range", ex.tones.every(m => m >= 40 && m <= 60) && ex.name === "minor");
+    check("practice settings are remembered", JSON.parse(localStorage.d.tuner_v1).sing.voice === "bass" && JSON.parse(localStorage.d.tuner_v1).singBest === 2);
+    toggleListen(); check("switching to the tuner leaves the trainer", listening && !singing && ex === null && !document.body.classList.contains("sing"));
+    toggleSing(); check("and back", singing && !listening && ex !== null); clearTimeout(nextTimer);
+    check("back button leaves the trainer", handleBack() === true && !singing && ex === null);
+  `);
   // ---- Standard edition: the same page with instruments locked ----
   localStorage.d.tuner_v1 = JSON.stringify({ inst: "banjo", tuning: 1 });
   const std = js.replace('const EDITION = "pro";', 'const EDITION = "standard";');
@@ -172,6 +224,7 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     pickInstrument("guitar"); pickTuning("guitar", 0);
     check("tapping a locked instrument does nothing", instId === null && !els.ptitle.innerHTML.startsWith("Guitar"));
     selectNote(0); check("Standard still plays chromatic tones", playing && near(sounding, 261.6256)); stopTone();
+    closePicker(); toggleSing(); check("Standard: the singing trainer is a Pro feature", !singing && els.plist.innerHTML.includes("Tonus Pro"));
   `); })();
   process.exit(failures ? 1 : 0);
 })();
