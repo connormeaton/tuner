@@ -14,5 +14,5 @@ $BT/d8 --min-api 24 --lib $JAR --output build/dex $(find build/classes -name '*.
 $BT/zipalign -f 4 build/unsigned.apk build/aligned.apk
 [ -f release.keystore ] || $JAVA_HOME/bin/keytool -genkeypair -keystore release.keystore -alias tuner \
   -keyalg RSA -keysize 2048 -validity 10000 -storepass tunerapp -keypass tunerapp -dname "CN=Tuner" >/dev/null 2>&1
-$BT/apksigner sign --ks release.keystore --ks-pass pass:tunerapp --key-pass pass:tunerapp --out ../Tuner.apk build/aligned.apk
-$BT/apksigner verify ../Tuner.apk && echo "Built ../Tuner.apk"
+$BT/apksigner sign --ks release.keystore --ks-pass pass:tunerapp --key-pass pass:tunerapp --out ../Tonus.apk build/aligned.apk
+$BT/apksigner verify ../Tonus.apk && echo "Built ../Tonus.apk"
