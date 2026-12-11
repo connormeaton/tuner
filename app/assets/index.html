@@ -184,6 +184,18 @@
   .singbar { flex: none; display: flex; gap: 8px; justify-content: center; margin-bottom: 4px; }
   .sbtn { background: var(--card); border: 1px solid var(--faint); border-radius: 999px; padding: 8px 13px; font-size: 16px; box-shadow: 0 2px 6px var(--shadow); white-space: nowrap; }
   .sbtn.next { color: var(--accent); }
+  /* tunes: one big round play / stop in the middle of the bar */
+  .singbar { align-items: center; }
+  #singView.tunes .singbar #setBtn { order: 1; }
+  #singView.tunes .singbar #playBtn { order: 2; }
+  #singView.tunes .singbar #nextBtn { order: 3; }
+  .playbig { flex: none; width: 64px; height: 64px; border-radius: 50%; border: none; background: var(--accent); color: var(--card);
+             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0;
+             box-shadow: 0 4px 12px var(--shadow); transition: transform .1s; }
+  .playbig svg { width: 24px; height: 24px; fill: currentColor; }
+  .playbig span { font-size: 12px; line-height: 1; font-style: italic; }
+  .playbig:active { transform: scale(.94); }
+  @media (max-height: 640px) { .playbig { width: 54px; height: 54px; } .playbig svg { width: 20px; height: 20px; } }
   .sbtn:active { transform: scale(.97); }
   .score { flex: none; text-align: center; font-size: 14px; font-style: italic; color: var(--faint); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 4px 8px; }
@@ -274,8 +286,9 @@
     <div class="voices tuneonly" id="voices"></div>
     <div class="status" id="sstatus"></div>
     <div class="singbar">
-      <button class="sbtn" id="againBtn" onclick="singAgain()">↺ again</button>
+      <button class="sbtn notune" id="againBtn" onclick="singAgain()">↺ again</button>
       <button class="sbtn" id="setBtn" onclick="openSingSettings()"></button>
+      <button class="playbig tuneonly" id="playBtn" onclick="singAgain()" aria-label="play"></button>
       <button class="sbtn next" id="nextBtn" onclick="skipExercise()">next ›</button>
     </div>
     <div class="score" id="score"></div>
@@ -1121,8 +1134,12 @@ function renderTune() {
   document.getElementById("tuneBtn").innerHTML = `<b>${tune.T.name}</b><span class="caret">▼</span>`;
   document.getElementById("psub").innerHTML = tune.mine
     ? `you sing ${partName(tune.mine)} · tap a voice to hear it or mute it` : "tap a voice to hear it or mute it";
-  document.getElementById("againBtn").innerHTML = tune.start !== null ? "■ stop" : tune.pos > 0.05 ? "▶ from here" : tune.mine ? "▶ sing" : "▶ play";
-  document.getElementById("nextBtn").innerHTML = "⟲ from the top";
+  const playing = tune.start !== null, label = playing ? "stop" : tune.pos > 0.05 ? "from here" : tune.mine ? "sing" : "play";
+  const pb = document.getElementById("playBtn");
+  pb.innerHTML = (playing ? `<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>`
+                          : `<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>`) + `<span>${label}</span>`;
+  pb.ariaLabel = label; pb.classList.toggle("on", playing);
+  document.getElementById("nextBtn").innerHTML = "⟲ top";
   document.getElementById("setBtn").innerHTML = `${cap(partName(tune.mine))} · ${TEMPOS.find(x => x[0] === singCfg.tempo)[1]}`;
   document.getElementById("voices").innerHTML = VOICE_PARTS.map(([k, name]) =>
     `<button class="vchip ${singCfg.hear[k] ? "on" : ""} ${k === tune.mine ? "mine" : ""}" onclick="toggleVoice('${k}')" aria-label="${name}: ${singCfg.hear[k] ? "on" : "muted"}">

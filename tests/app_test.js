@@ -245,7 +245,7 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     const starts = log.filter(e => e[0] === "start").length;
     startTune();
     const total = ["S","A","T","B"].reduce((a, k) => a + tune.v[k].length, 0);
-    check("▶ sing schedules your first note and all four voices", log.filter(e => e[0] === "start").length - starts === 1 + total && els.againBtn.innerHTML === "■ stop");
+    check("▶ sing schedules your first note and all four voices", log.filter(e => e[0] === "start").length - starts === 1 + total && els.playBtn.innerHTML.includes("<span>stop</span>"));
     toggleVoice("B"); check("muting bass while playing turns its volume to 0", tuneGains.B.gain.value === 0);
     toggleVoice("B"); check("and back on", tuneGains.B.gain.value === 1 && tuneGains.A.gain.value === 0.45);
     tuneStep(-1.2, null); check("count-in shows your first note", els.sstatus.innerHTML.startsWith("your first note"));
@@ -261,13 +261,13 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     check("an octave low still counts", tune.hit === tune.sung.length);
     startTune(); tuneStep(3, midiF(at(3).m) * Math.pow(2, -80 / 1200));
     check("live feedback: flat — up a little", els.sstatus.innerHTML.startsWith("flat"));
-    singAgain(); check("■ stop pauses where you were", tune.start === null && tune.pos > 2.9 && els.againBtn.innerHTML === "▶ from here");
+    singAgain(); check("■ stop pauses where you were", tune.start === null && tune.pos > 2.9 && els.playBtn.innerHTML.includes("<span>from here</span>"));
     startTune(); check("▶ from here skips the notes before it", tune.sung.filter(n => n.result === "skip").length > 0); singAgain();
-    skipExercise(); check("⟲ from the top rewinds", tune.pos === 0 && els.againBtn.innerHTML === "▶ sing");
+    skipExercise(); check("⟲ from the top rewinds", tune.pos === 0 && els.playBtn.innerHTML.includes("<span>sing</span>"));
     setSing("mine", "B"); closePicker();
     check("choosing bass: you sing bass, scored on the bass line", tune.mine === "B" && tune.sung === tune.v.B && els.psub.innerHTML.includes("bass"));
     setSing("mine", "listen"); closePicker();
-    check("just listen: nothing scored, all four voices play", tune.mine === null && els.againBtn.innerHTML === "▶ play" && !els.lane.innerHTML.includes('class="nb'));
+    check("just listen: nothing scored, all four voices play", tune.mine === null && els.playBtn.innerHTML.includes("<span>play</span>") && !els.lane.innerHTML.includes('class="nb'));
     openSingSettings(); check("tune settings: your part and tempo, no drone", els.plist.innerHTML.includes("just listen") && els.plist.innerHTML.includes("Tenor") && els.plist.innerHTML.includes("slow") && !els.plist.innerHTML.includes("keep the drone"));
     setSing("mine", "A");
     closePicker(); setDrill("int");
