@@ -6,9 +6,11 @@ const js = html.split("<script>")[1].split("</script>")[0];
 const cl = () => ({ _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); },
   toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); }, contains(c) { return this._s.has(c); } });
 const els = {};
-const el = id => els[id] || (els[id] = { id, innerHTML: "", textContent: "", disabled: false, classList: cl() });
+const el = id => els[id] || (els[id] = { id, innerHTML: "", textContent: "", disabled: false, hidden: true, className: "", style: {}, classList: cl() });
 const keys = Array.from({ length: 24 }, (_, k) => ({ dataset: { i: String(k % 12) }, classList: cl() }));
-global.document = { getElementById: el, querySelectorAll: () => keys, addEventListener() {}, hidden: false };
+global.document = { getElementById: el, querySelectorAll: () => keys, addEventListener() {}, hidden: false, body: { classList: cl() } };
+global.performance = { now: () => Date.now() };
+global.requestAnimationFrame = () => 1; global.cancelAnimationFrame = () => {};
 global.navigator = {};
 global.location = { protocol: "file:" };
 global.localStorage = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } };
@@ -19,9 +21,16 @@ const param = v => ({ value: v, setValueAtTime(x) { this.value = x; }, linearRam
 global.window = { AudioContext: function () {
   return { currentTime: 0, state: "running", destination: {}, resume() {},
     createOscillator() { const o = { type: "", frequency: param(0), connect() {}, start() { log.push(["start", o.frequency.value]); }, stop() { log.push(["stop"]); } }; return o; },
-    createGain() { return { gain: param(1), connect() {} }; } };
+    createGain() { return { gain: param(1), connect() {} }; },
+    sampleRate: 48000,
+    createMediaStreamSource() { return { connect() {}, disconnect() {} }; },
+    createAnalyser() { return { fftSize: 0, getFloatTimeDomainData(b) { b.set(micSignal.subarray(0, b.length)); } }; } };
 } };
 
+// synthetic microphone signals
+const SR = 48000;
+const tone = (f, parts = [[1, 1]], n = 4096) => Float32Array.from({ length: n }, (_, i) => parts.reduce((s, [h, a]) => s + 0.3 * a * Math.sin(2 * Math.PI * f * h * i / SR + h), 0));
+let micSignal = tone(440);
 let failures = 0;
 const check = (label, ok) => { console.log(`${ok ? "ok  " : "FAIL"} ${label}`); if (!ok) failures++; };
 const near = (a, b) => Math.abs(a - b) < 0.005;
@@ -48,5 +57,48 @@ check("sharps show the flat name too", txt.includes("F♯") && txt.includes("G�
 check("selected note is highlighted on wheel and piano", keys.filter(k => k.classList.contains("on")).every(k => k.dataset.i === "6") && keys.filter(k => k.classList.contains("on")).length === 2);
 check("back button stops a playing tone first", handleBack() === true && !playing && handleBack() === false);
 check("note and octave are remembered", JSON.parse(localStorage.d.tuner_v1).note === 6 && JSON.parse(localStorage.d.tuner_v1).octave === 1);
+
+// ---- listen mode: pitch detection ----
+const cents = f => nearest(f).cents;
+check("hears pure tones E2 · A2 · G3 · E4 · A4 · A5 · E6 within 1 cent",
+  [82.41, 110, 196, 329.63, 440, 880, 1318.51].every(f => { const p = detectPitch(tone(f), SR); return p && Math.abs(1200 * Math.log2(p.freq / f)) < 1; }));
+check("guitar-like tone with loud overtones still reads A2 (no octave mistakes)",
+  (p => p && Math.abs(1200 * Math.log2(p.freq / 110)) < 2)(detectPitch(tone(110, [[1, .4], [2, 1], [3, .7], [4, .5], [5, .3]]), SR)));
+check("445 Hz reads A4, 19.6 cents sharp", (n => n.note === 9 && n.octave === 4 && Math.abs(n.cents - 19.56) < 0.3)(nearest(detectPitch(tone(445), SR).freq)));
+check("436 Hz reads A4, 15.8 cents flat", Math.abs(cents(detectPitch(tone(436), SR).freq) + 15.81) < 0.3);
+check("silence reads nothing", detectPitch(new Float32Array(4096), SR) === null);
+check("random noise reads nothing", detectPitch(Float32Array.from({ length: 4096 }, () => Math.random() - .5), SR) === null);
+listening = true;
+showPitch(441); check("1 cent off shows in tune (green)", els.status.textContent === "in tune" && els.gauge.classList.contains("intune") && els.lnote.innerHTML.startsWith("A"));
+showPitch(430); check("flat note says tune up, needle left", els.status.textContent.startsWith("flat") && els.needle.style.transform.includes("rotate(-"));
+showPitch(450); check("sharp note says tune down, needle right", els.status.textContent.startsWith("sharp") && !els.needle.style.transform.includes("rotate(-") && els.needle.style.transform !== "rotate(0deg)");
+showPitch(2000); check("needle stops at the edge of the dial", Math.abs(parseFloat(els.needle.style.transform.slice(7))) <= 65);
+listening = false;
+global.peek = src => eval(src);   // later async checks run inside the page's scope
 `);
-process.exit(failures ? 1 : 0);
+(async () => {
+  // fake microphone: entering listen mode stops the tone, asks for the mic, and stops it again on leaving
+  global.stopped = 0; global.asked = null;
+  navigator.mediaDevices = { getUserMedia: async c => { asked = c; return { getTracks: () => [{ stop() { stopped++; } }] }; } };
+  peek(`
+    selectNote(9); setOctave(4);
+    micSignal = tone(329.63);
+    toggleListen();
+  `);
+  await new Promise(r => setTimeout(r, 10));
+  peek(`
+    check("mic button switches to listen mode and stops the tone", listening && !playing && document.body.classList.contains("listen") && els.modeLabel.textContent === "tone");
+    check("asks for raw microphone audio (no echo cancelling / auto gain)", asked.audio.echoCancellation === false && asked.audio.autoGainControl === false);
+    check("hears an E4 from the mic", els.lnote.innerHTML.startsWith("E") && els.lhz.textContent.startsWith("329."));
+    check("back button leaves listen mode and releases the mic", handleBack() === true && !listening && stopped === 1 && !document.body.classList.contains("listen"));
+    navigator.mediaDevices.getUserMedia = async () => { throw new Error("denied"); };
+    toggleListen();
+  `);
+  await new Promise(r => setTimeout(r, 10));
+  peek(`
+    check("denied microphone shows a helpful message", !els.err.hidden && els.err.textContent.includes("Microphone"));
+    stopAll(); check("stopAll (app paused) leaves listen mode", !listening && !playing);
+  `);
+  process.exit(failures ? 1 : 0);
+})();
+
