@@ -6,7 +6,7 @@ const js = html.split("<script>")[1].split("</script>")[0];
 const cl = () => ({ _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); },
   toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); }, contains(c) { return this._s.has(c); } });
 const els = {};
-const el = id => els[id] || (els[id] = { id, innerHTML: "", textContent: "", disabled: false, hidden: true, className: "", style: {}, classList: cl() });
+const el = id => els[id] || (els[id] = { id, innerHTML: "", textContent: "", disabled: false, hidden: true, className: "", style: {}, setAttribute(k, v) { this[k] = v; }, classList: cl() });
 const keys = Array.from({ length: 24 }, (_, k) => ({ dataset: { i: String(k % 12) }, classList: cl() }));
 global.document = { getElementById: el, querySelectorAll: () => keys, addEventListener() {}, hidden: false, body: { classList: cl() } };
 global.performance = { now: () => Date.now() };
@@ -41,15 +41,15 @@ check("middle C (C4) = 261.63 Hz", near(+freq(0, 4).toFixed(2), 261.63));
 check("guitar strings E2 82.41 · A2 110 · D3 146.83 · G3 196.00 · B3 246.94 · E4 329.63",
   [[4,2,82.41],[9,2,110],[2,3,146.83],[7,3,196.00],[11,3,246.94],[4,4,329.63]].every(([n,o,f]) => near(+freq(n,o).toFixed(2), f)));
 check("C♯4 = 277.18 Hz", near(+freq(1, 4).toFixed(2), 277.18));
-check("starts on A4, not playing", note === 9 && octave === 4 && !playing && els.hz.textContent === "440.00 Hz" && els.hubtext.textContent === "play");
+check("starts on A4, not playing", note === 9 && octave === 4 && !playing && els.hz.textContent === "440.00 Hz" && !els.wheel.classList.contains("playing"));
 selectNote(0);
-check("tapping C plays C4 at 261.63 Hz", playing && els.hz.textContent === "261.63 Hz" && log.some(e => e[0] === "start" && near(e[1], 261.6256)) && els.hubtext.textContent === "stop");
+check("tapping C plays C4 at 261.63 Hz", playing && els.hz.textContent === "261.63 Hz" && log.some(e => e[0] === "start" && near(e[1], 261.6256)) && els.wheel.classList.contains("playing"));
 selectNote(4);
 check("tapping E while playing glides to 329.63 Hz (no restart)", log.filter(e => e[0] === "start").length === 1 && near(log.at(-1)[1], 329.6276));
 setOctave(5);
 check("octave up glides to E5 659.26 Hz", near(log.at(-1)[1], 659.2551) && els.oct.textContent === 5);
 toggle();
-check("centre button stops the tone", !playing && log.at(-1)[0] === "stop" && els.hubtext.textContent === "play");
+check("centre button stops the tone", !playing && log.at(-1)[0] === "stop" && !els.wheel.classList.contains("playing"));
 setOctave(99); check("octave capped at 7", octave === 7 && els.up.disabled);
 setOctave(-5); check("octave floor at 1", octave === 1 && els.down.disabled);
 selectNote(6); const txt = els.note.innerHTML.replace(/<[^>]+>/g, "");
@@ -87,7 +87,7 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
   `);
   await new Promise(r => setTimeout(r, 10));
   peek(`
-    check("mic button switches to listen mode and stops the tone", listening && !playing && document.body.classList.contains("listen") && els.modeLabel.textContent === "tone");
+    check("mic button switches to listen mode and stops the tone", listening && !playing && document.body.classList.contains("listen") && els.modeBtn["aria-label"] === "back to tones");
     check("asks for raw microphone audio (no echo cancelling / auto gain)", asked.audio.echoCancellation === false && asked.audio.autoGainControl === false);
     check("hears an E4 from the mic", els.lnote.innerHTML.startsWith("E") && els.lhz.textContent.startsWith("329."));
     check("back button leaves listen mode and releases the mic", handleBack() === true && !listening && stopped === 1 && !document.body.classList.contains("listen"));

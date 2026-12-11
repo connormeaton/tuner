@@ -14,6 +14,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <style>
   @font-face { font-family: "EB Garamond"; src: url(fonts/EBGaramond.ttf); font-weight: 400 800; font-style: normal; }
+  @font-face { font-family: "Cinzel Decorative"; src: url(fonts/CinzelDecorative-Regular.ttf); font-weight: 400; }
   @font-face { font-family: "EB Garamond"; src: url(fonts/EBGaramond-Italic.ttf); font-weight: 400 800; font-style: italic; }
   :root { --paper:#f5ecdc; --card:#fdf7ec; --ink:#2b221c; --soft:#685a4c; --faint:#ae9f8b; --deep:#efe1c8;
           --rule:#e8dac3; --accent:#7b2f3a; --green:#6f8a68; --tan:#a37a4a; --shadow:rgba(120,85,40,.10); }
@@ -28,12 +29,10 @@
          font-family: "EB Garamond", "Noto Serif", Georgia, serif; font-size: 17px; }
   button { font-family: inherit; }
   header { flex: none; display: flex; align-items: center; gap: 12px; padding: 16px 20px 12px; border-bottom: 1px solid var(--rule); }
-  header h1 { flex: 1; font-size: 26px; font-weight: 500; margin: 0; line-height: 1.2; }
-  header h1 em { font-style: italic; font-weight: 400; color: var(--accent); font-size: 17px; display: block; }
+  header h1 { flex: 1; font-family: "Cinzel Decorative", "EB Garamond", serif; font-size: 28px; font-weight: 400; letter-spacing: .06em; margin: 0; line-height: 1.2; }
 
   /* the mode button: a round medallion with a microphone (or tuning fork) */
-  .mode { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: none; padding: 0;
-          color: var(--soft); font-size: 13px; font-style: italic; }
+  .mode { flex: none; background: none; border: none; padding: 0; }
   .mode .disc { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center;
                 background: var(--card); border: 1px solid var(--faint); box-shadow: 0 2px 10px var(--shadow); transition: all .2s; }
   .mode svg { width: 26px; height: 26px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -61,9 +60,11 @@
   .wheel .seg.on path { fill: var(--accent); stroke: var(--accent); }
   .wheel .seg.on text { fill: var(--card); }
   .wheel .hub circle { fill: var(--card); stroke: var(--faint); stroke-width: 1.5; }
-  .wheel .hub text { font-size: 19px; font-style: italic; fill: var(--accent); text-anchor: middle; dominant-baseline: central; letter-spacing: 1px; pointer-events: none; }
+  .wheel .hub .ico { fill: var(--accent); pointer-events: none; }
+  .wheel .hub .stopicon, .wheel.playing .hub .playicon { display: none; }
+  .wheel.playing .hub .stopicon { display: inline; }
   .wheel.playing .hub circle { fill: var(--green); stroke: var(--green); }
-  .wheel.playing .hub text { fill: var(--card); }
+  .wheel.playing .hub .ico { fill: var(--card); }
   .wheel .pulse { fill: none; stroke: var(--green); stroke-width: 2; opacity: 0; }
   .wheel.playing .pulse { animation: pulse 1.6s ease-out infinite; }
   @keyframes pulse { 0% { r: 58px; opacity: .7; } 100% { r: 68px; opacity: 0; } }
@@ -107,7 +108,6 @@
     <span class="disc">
       <svg id="micIcon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></svg>
     </span>
-    <span id="modeLabel">listen</span>
   </button>
 </header>
 
@@ -287,7 +287,7 @@ function setNeedle(cents) {
 function toggleListen() {
   listening = !listening;
   document.body.classList.toggle("listen", listening);
-  document.getElementById("modeLabel").textContent = listening ? "tone" : "listen";
+  document.getElementById("modeBtn").setAttribute("aria-label", listening ? "back to tones" : "listen with the microphone");
   listening ? startListen() : (stopListen(), session("playback"));
   render();
 }
@@ -314,7 +314,7 @@ function drawWheel() {
       <text x="${(150 + 109 * Math.cos(am)).toFixed(1)}" y="${(150 + 109 * Math.sin(am)).toFixed(1)}">${accSvg(NAMES[i])}</text></g>`;
   }
   s += `<circle class="pulse" cx="150" cy="150" r="58"/>
-    <g class="hub" onclick="toggle()"><circle cx="150" cy="150" r="58"/><text x="150" y="150" id="hubtext">play</text></g>`;
+    <g class="hub" onclick="toggle()" role="button" aria-label="play or stop"><circle cx="150" cy="150" r="58"/><path class="ico playicon" d="M140 131.5 Q140 128 143 129.7 L167 146.9 Q170 150 167 153.1 L143 170.3 Q140 172 140 168.5Z"/><rect class="ico stopicon" x="136" y="136" width="28" height="28" rx="4"/></g>`;
   document.getElementById("wheel").innerHTML = s;
 }
 function drawPiano() {
@@ -357,7 +357,6 @@ function render() {
   document.getElementById("up").disabled = octave >= MAX_OCT;
   document.querySelectorAll("[data-i]").forEach(el => el.classList.toggle("on", +el.dataset.i === note));
   document.getElementById("wheel").classList.toggle("playing", playing);
-  document.getElementById("hubtext").textContent = playing ? "stop" : "play";
 }
 
 drawWheel(); drawPiano(); drawGauge(); render();

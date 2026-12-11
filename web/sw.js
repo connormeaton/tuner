@@ -8,6 +8,7 @@ const ASSETS = [
   "manifest.webmanifest",
   "fonts/EBGaramond.ttf",
   "fonts/EBGaramond-Italic.ttf",
+  "fonts/CinzelDecorative-Regular.ttf",
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
