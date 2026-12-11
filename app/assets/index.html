@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Tuner</title>
+<meta name="theme-color" content="#f5ecdc">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tuner">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  @font-face { font-family: "EB Garamond"; src: url(fonts/EBGaramond.ttf); font-weight: 400 800; font-style: normal; }
+  @font-face { font-family: "EB Garamond"; src: url(fonts/EBGaramond-Italic.ttf); font-weight: 400 800; font-style: italic; }
+  :root { --paper:#f5ecdc; --card:#fdf7ec; --ink:#2b221c; --soft:#685a4c; --faint:#ae9f8b; --deep:#efe1c8;
+          --rule:#e8dac3; --accent:#7b2f3a; --green:#6f8a68; --tan:#a37a4a; --shadow:rgba(120,85,40,.10); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+  body { margin: 0; color: var(--ink); line-height: 1.45; min-height: 100vh; padding-top: env(safe-area-inset-top);
+         background: radial-gradient(900px 600px at 20% -10%, #fffaf0 0%, rgba(255,250,240,0) 60%),
+                     linear-gradient(180deg, var(--paper) 0%, var(--deep) 100%) fixed;
+         font-family: "EB Garamond", "Noto Serif", Georgia, serif; font-size: 17px; }
+  button { font-family: inherit; }
+  header { padding: 22px 22px 16px; border-bottom: 1px solid var(--rule); }
+  header h1 { font-size: 27px; font-weight: 500; margin: 0; }
+  header h1 em { font-style: italic; font-weight: 400; color: var(--accent); font-size: 18px; display: block; margin-top: 2px; }
+  main { padding: 14px 22px calc(30px + env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; }
+
+  .readout { text-align: center; margin: 4px 0 6px; }
+  .readout .note { font-size: 58px; font-weight: 500; line-height: 1.05; }
+  .readout .note sub { font-size: 24px; color: var(--soft); font-weight: 400; vertical-align: baseline; margin-left: 2px; }
+  .readout .alt { font-size: 18px; font-style: italic; color: var(--faint); margin-left: 8px; font-weight: 400; }
+  .acc { font-size: .55em; vertical-align: .55em; margin-left: .03em; }
+  .readout .hz { font-size: 20px; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+  .wheel { display: block; width: 100%; max-width: 330px; margin: 0 auto; touch-action: manipulation; }
+  .wheel .seg { cursor: pointer; }
+  .wheel .seg path { fill: var(--card); stroke: var(--rule); stroke-width: 1.5; transition: fill .15s; }
+  .wheel .seg.sharp path { fill: var(--deep); }
+  .wheel .seg text { font-size: 19px; fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .wheel .seg.sharp text { font-size: 16px; fill: var(--soft); }
+  .wheel .seg.on path { fill: var(--accent); stroke: var(--accent); }
+  .wheel .seg.on text { fill: var(--card); }
+  .wheel .hub { cursor: pointer; }
+  .wheel .hub circle { fill: var(--card); stroke: var(--faint); stroke-width: 1.5; }
+  .wheel .hub text { font-size: 19px; font-style: italic; fill: var(--accent); text-anchor: middle; dominant-baseline: central; letter-spacing: 1px; pointer-events: none; }
+  .wheel.playing .hub circle { fill: var(--green); stroke: var(--green); }
+  .wheel.playing .hub text { fill: var(--card); }
+  .wheel .pulse { fill: none; stroke: var(--green); stroke-width: 2; opacity: 0; }
+  .wheel.playing .pulse { animation: pulse 1.6s ease-out infinite; }
+  @keyframes pulse { 0% { r: 58px; opacity: .7; } 100% { r: 68px; opacity: 0; } }
+
+  .octave { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 14px 0 10px; }
+  .octave button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--faint); background: var(--card);
+                   color: var(--accent); font-size: 22px; line-height: 1; box-shadow: 0 2px 8px var(--shadow); }
+  .octave button:disabled { opacity: .35; }
+  .octave span { font-size: 18px; min-width: 96px; text-align: center; }
+  .octave span i { color: var(--soft); }
+
+  .piano { display: block; width: 100%; margin: 6px 0 0; touch-action: manipulation; filter: drop-shadow(0 2px 6px var(--shadow)); }
+  .piano .key { cursor: pointer; }
+  .piano .white rect { fill: var(--card); stroke: var(--soft); stroke-width: 1.2; }
+  .piano .black rect { fill: var(--ink); }
+  .piano .key.on rect { fill: var(--accent); }
+  .piano text { font-size: 14px; fill: var(--faint); text-anchor: middle; pointer-events: none; font-style: italic; }
+  .piano .key.on text { fill: var(--card); }
+  .hint { text-align: center; color: var(--faint); font-style: italic; font-size: 14px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<header><h1>Tuner<em>A4 = 440 Hz</em></h1></header>
+<main>
+  <div class="readout"><div class="note" id="note"></div><div class="hz" id="hz"></div></div>
+  <svg class="wheel" id="wheel" viewBox="0 0 300 300"></svg>
+  <div class="octave">
+    <button id="down" onclick="setOctave(octave - 1)" aria-label="octave down">‹</button>
+    <span><i>octave</i> <b id="oct"></b></span>
+    <button id="up" onclick="setOctave(octave + 1)" aria-label="octave up">›</button>
+  </div>
+  <svg class="piano" id="piano" viewBox="0 0 352 152"></svg>
+  <div class="hint">tap a note to hear it · tap the centre to stop</div>
+</main>
+
+<script>
+// Equal temperament from A4 = 440 Hz: f = 440 × 2^((midi − 69) / 12)
+const A4 = 440;
+const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const FLATS = ["", "D♭", "", "E♭", "", "", "G♭", "", "A♭", "", "B♭", ""];
+const MIN_OCT = 1, MAX_OCT = 7;
+const KEY = "tuner_v1";
+
+// Sharps/flats drawn smaller and raised (the serif font has no ♯/♭ of its own)
+const acc = t => t.replace(/([♯♭])/g, '<span class="acc">$1</span>');
+const accSvg = t => t.replace(/([♯♭])/g, '<tspan font-size="0.7em" dy="-0.35em">$1</tspan>');
+function freq(note, oct) { return A4 * Math.pow(2, (12 * (oct + 1) + note - 69) / 12); }
+
+const saved = JSON.parse(localStorage.getItem(KEY) || "null") || {};
+let note = Number.isInteger(saved.note) ? saved.note : 9;     // A
+let octave = Number.isInteger(saved.octave) ? saved.octave : 4;
+let playing = false;
+function save() { localStorage.setItem(KEY, JSON.stringify({ note, octave })); }
+
+// ---------- sound: a pure sine tone, faded in/out to avoid clicks ----------
+let ctx = null, osc = null, gain = null;
+function audio() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}  // iPhone: play even in silent mode
+  }
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+function startTone() {
+  const c = audio(), f = freq(note, octave), t = c.currentTime;
+  if (osc) { osc.frequency.setTargetAtTime(f, t, 0.012); }
+  else {
+    osc = c.createOscillator(); gain = c.createGain();
+    osc.type = "sine"; osc.frequency.value = f;
+    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(0.35, t + 0.05);
+    osc.connect(gain); gain.connect(c.destination); osc.start(t);
+  }
+  playing = true; render();
+}
+function stopTone() {
+  if (osc && ctx) {
+    const t = ctx.currentTime, o = osc;
+    gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0, t + 0.06);
+    o.stop(t + 0.08);
+  }
+  osc = null; gain = null; playing = false; render();
+}
+function toggle() { playing ? stopTone() : startTone(); }
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopTone(); });
+
+// ---------- selection ----------
+function selectNote(i) { note = i; save(); startTone(); }
+function setOctave(o) {
+  octave = Math.min(MAX_OCT, Math.max(MIN_OCT, o)); save();
+  if (playing) startTone(); else render();
+}
+
+// ---------- drawing ----------
+function wedge(cx, cy, r0, r1, a0, a1) {
+  const p = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  const [x0, y0] = p(r1, a0), [x1, y1] = p(r1, a1), [x2, y2] = p(r0, a1), [x3, y3] = p(r0, a0);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r1} ${r1} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)} L${x2.toFixed(2)} ${y2.toFixed(2)} A${r0} ${r0} 0 0 0 ${x3.toFixed(2)} ${y3.toFixed(2)}Z`;
+}
+function drawWheel() {
+  let s = "";
+  for (let i = 0; i < 12; i++) {
+    const a0 = (i * 30 - 105) * Math.PI / 180, a1 = (i * 30 - 75) * Math.PI / 180, am = (a0 + a1) / 2;
+    const sharp = NAMES[i].length > 1;
+    s += `<g class="seg ${sharp ? "sharp" : ""}" data-i="${i}" onclick="selectNote(${i})">
+      <path d="${wedge(150, 150, 72, 146, a0, a1)}"/>
+      <text x="${(150 + 109 * Math.cos(am)).toFixed(1)}" y="${(150 + 109 * Math.sin(am)).toFixed(1)}">${accSvg(NAMES[i])}</text></g>`;
+  }
+  s += `<circle class="pulse" cx="150" cy="150" r="58"/>
+    <g class="hub" onclick="toggle()"><circle cx="150" cy="150" r="58"/><text x="150" y="150" id="hubtext">play</text></g>`;
+  document.getElementById("wheel").innerHTML = s;
+}
+function drawPiano() {
+  const whites = [0, 2, 4, 5, 7, 9, 11], blacks = [[1, 1], [3, 2], [6, 4], [8, 5], [10, 6]], W = 50;
+  let s = "";
+  whites.forEach((n, k) => {
+    s += `<g class="key white" data-i="${n}" onclick="selectNote(${n})"><rect x="${1 + k * W}" y="1" width="${W}" height="150" rx="4"/>
+      <text x="${1 + k * W + W / 2}" y="136">${NAMES[n]}</text></g>`;
+  });
+  blacks.forEach(([n, k]) => {
+    s += `<g class="key black" data-i="${n}" onclick="selectNote(${n})"><rect x="${1 + k * W - 15}" y="1" width="30" height="92" rx="3"/></g>`;
+  });
+  document.getElementById("piano").innerHTML = s;
+}
+
+function render() {
+  const f = freq(note, octave);
+  document.getElementById("note").innerHTML =
+    `${acc(NAMES[note])}<sub>${octave}</sub>${FLATS[note] ? `<span class="alt">/ ${acc(FLATS[note])}${octave}</span>` : ""}`;
+  document.getElementById("hz").textContent = `${f.toFixed(2)} Hz`;
+  document.getElementById("oct").textContent = octave;
+  document.getElementById("down").disabled = octave <= MIN_OCT;
+  document.getElementById("up").disabled = octave >= MAX_OCT;
+  document.querySelectorAll("[data-i]").forEach(el => el.classList.toggle("on", +el.dataset.i === note));
+  document.getElementById("wheel").classList.toggle("playing", playing);
+  document.getElementById("hubtext").textContent = playing ? "stop" : "play";
+}
+function handleBack() { if (playing) { stopTone(); return true; } return false; }
+
+drawWheel(); drawPiano(); render();
+
+// Offline support when served from the website (not needed inside the Android app)
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
