@@ -43,7 +43,7 @@
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 480px; margin: 0 auto; padding: 10px 20px 10px; }
   .view { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; }
   body.listen #toneView, body:not(.listen) #listenView { display: none; }
-  body.sing #toneView, body.sing #listenView, body.sing .instpill, body:not(.sing) #singView { display: none !important; }
+  body.sing #toneView, body.sing #listenView, body.sing #instBtn, body:not(.sing) #singView { display: none !important; }
   body.inst .chromOnly, body:not(.inst) .instOnly { display: none !important; }
 
   /* instrument pill */
@@ -162,12 +162,21 @@
   .ladder .trail { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
   #singView.tunes .notune, #singView:not(.tunes) .tuneonly { display: none !important; }
   .tabs button { padding: 5px 13px; }
-  .lane .ob { fill: var(--tan); opacity: .75; }
+  /* voice buttons: tap to bring a voice in or out */
+  .voices { flex: none; display: flex; gap: 6px; justify-content: center; margin: 2px 0 6px; width: 100%; }
+  .vchip { flex: 1; max-width: 92px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 4px 6px;
+           background: var(--card); border: 1px solid var(--rule); border-radius: 14px; font-size: 15px; color: var(--faint);
+           box-shadow: 0 2px 6px var(--shadow); transition: all .15s; }
+  .vchip .sw { width: 34px; height: 5px; border-radius: 3px; opacity: .25; transition: opacity .15s; }
+  .vchip.on { color: var(--ink); border-color: var(--faint); }
+  .vchip.on .sw { opacity: 1; }
+  .vchip.mine { border: 1.5px solid var(--accent); font-weight: 600; }
+  .vchip:active { transform: scale(.96); }
+  #tuneBtn { margin: 2px 0 2px; }
   .lane .key { font-size: 12px; font-style: italic; fill: var(--soft); dominant-baseline: central; }
-  .lane .nb { fill: var(--card); stroke: var(--accent); stroke-width: 1.3; }
-  .lane .nb.cur { fill: rgba(123,47,58,.16); }
-  .lane .nb.hit { fill: var(--green); stroke: var(--green); }
-  .lane .nb.miss { fill: var(--deep); stroke: var(--faint); }
+  .lane .nb { stroke-width: 1.4; }
+  .lane { touch-action: none; }
+  .fill svg.lane { max-width: 400px; }
   .lane .nt { font-size: 12px; fill: var(--soft); pointer-events: none; }
   .lane .nt.hit { fill: var(--card); }
   .lane .ph { stroke: var(--accent); stroke-width: 1.5; opacity: .6; }
@@ -256,16 +265,18 @@
   </section>
   <section class="view" id="singView">
     <div class="tabs"><button id="tabInt" onclick="setDrill('int')">Intervals</button><button id="tabChord" onclick="setDrill('chord')">Chord tones</button><button id="tabTune" onclick="setDrill('tune')">Tunes</button></div>
-    <div class="prompt" id="prompt"></div>
+    <div class="prompt notune" id="prompt"></div>
+    <button class="instpill tuneonly" id="tuneBtn" onclick="openTunePicker()" aria-label="choose a carol"></button>
     <div class="psub" id="psub"></div>
     <div class="fill notune"><svg class="ladder" id="ladder" viewBox="0 0 300 220"></svg></div>
-    <div class="fill tuneonly"><svg class="ladder lane" id="lane" viewBox="0 0 300 220"></svg></div>
+    <div class="fill tuneonly"><svg class="ladder lane" id="lane" viewBox="0 0 300 320"></svg></div>
     <div class="lstrings notune" id="chips"></div>
+    <div class="voices tuneonly" id="voices"></div>
     <div class="status" id="sstatus"></div>
     <div class="singbar">
       <button class="sbtn" id="againBtn" onclick="singAgain()">↺ again</button>
       <button class="sbtn" id="setBtn" onclick="openSingSettings()"></button>
-      <button class="sbtn next" onclick="skipExercise()">next ›</button>
+      <button class="sbtn next" id="nextBtn" onclick="skipExercise()">next ›</button>
     </div>
     <div class="score" id="score"></div>
   </section>
@@ -361,7 +372,8 @@ let tuning = Number.isInteger(saved.tuning) ? saved.tuning : 0;
 let str = Number.isInteger(saved.str) ? saved.str : 0;        // selected string (tone mode)
 let playing = false, listening = false, singing = false;
 let singCfg = Object.assign({ voice: "alto", ints: [3, 4, 5, 7, 12], dir: "up", chords: ["maj", "min"], mode: "call", drill: "int",
-                               tune: "amazing", part: "below3", tempo: 0.75, guide: true, tuneBest: {} }, saved.sing || {});
+                               tune: "silent", tempo: 0.75, hear: { S: true, A: true, T: true, B: true }, mine: null, tuneBest: {} }, saved.sing || {});
+if (!["rose", "silent", "bleak", "auld"].includes(singCfg.tune)) singCfg.tune = "silent";
 singCfg.ints = singCfg.ints.filter(n => [3, 4, 5, 7, 8, 9, 12].includes(n));   // drop intervals no longer offered
 if (!singCfg.ints.length) singCfg.ints = [3, 4, 5, 7, 12];
 let singStats = { right: 0, streak: 0, best: saved.singBest || 0 };
@@ -743,14 +755,14 @@ let ex = null, holdSince = 0, lastHeard = 0, trail = [], quietUntil = 0, nextTim
 let ladderY = null, ladderL = null;
 
 // the trainer's own notes: the warm voice, one oscillator per note
-function singNote(m, at, dur, g) {
+function singNote(m, at, dur, g, dest = null) {
   const c = audio(), t = c.currentTime + at, f = midiF(m), a = harmonics(f, VOICES.warm, c.sampleRate);
   const imag = new Float32Array(a.length + 1); a.forEach((x, k) => imag[k + 1] = x);
   const osc = c.createOscillator(), filt = c.createBiquadFilter(), out = c.createGain();
   osc.setPeriodicWave(c.createPeriodicWave(new Float32Array(a.length + 1), imag));
   osc.frequency.value = f; filt.type = "lowpass"; filt.frequency.value = Math.min(4000, Math.max(900, f * 5));
   out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(g, t + 0.06);
-  osc.connect(filt); filt.connect(out); out.connect(c.destination); osc.start(t);
+  osc.connect(filt); filt.connect(out); out.connect(dest || c.destination); osc.start(t);
   if (dur) { out.gain.setValueAtTime(g, t + dur); out.gain.linearRampToValueAtTime(0, t + dur + 0.2); osc.stop(t + dur + 0.25); }
   singSounds.push({ osc, out });
 }
@@ -804,7 +816,7 @@ function newExercise(force = {}) {
   ex.done = new Set(); ex.finished = false; holdSince = 0; trail = [];
   drawLadder(); renderSing(); playPrompt();
 }
-function skipExercise() { if (singCfg.drill === "tune") { nextTune(); return; } if (ex && !ex.finished) singStats.streak = 0; newExercise(); }
+function skipExercise() { if (singCfg.drill === "tune") { rewindTune(); return; } if (ex && !ex.finished) singStats.streak = 0; newExercise(); }
 const wantEcho = () => singing && (singCfg.mode === "drone" || singCfg.drill === "tune");
 function setDrill(d) {
   const echo = wantEcho();
@@ -863,6 +875,7 @@ function renderSing() {
   if (!ex) return;
   setTabs(ex.kind);
   document.getElementById("againBtn").innerHTML = "↺ again";
+  document.getElementById("nextBtn").innerHTML = "next ›";
   document.getElementById("prompt").innerHTML = ex.kind === "int"
     ? `Sing a ${intName(ex.iv)} ${ex.down ? "down" : "up"}` : `${acc(pc(ex.tones[0]))} ${ex.name}`;
   document.getElementById("psub").innerHTML = ex.kind === "int" ? `from ${nameOct(ex.tones[0])}` : "sing each note, root upward";
@@ -918,15 +931,12 @@ function openSingSettings() {
   let s = `<div class="grp">your voice</div><div class="chips">` +
     Object.keys(VOICE_RANGE).map(v => chip(singCfg.voice === v, cap(v), `setSing('voice','${v}')`)).join("") + `</div>`;
   if (singCfg.drill === "tune") {
-    s += `<div class="grp">tune</div><div class="chips">` +
-      TUNES.map(t => chip(singCfg.tune === t.id, t.name, `setSing('tune','${t.id}')`)).join("") + `</div>`;
-    s += `<div class="grp">you sing</div><div class="chips">` +
-      Object.entries(PARTS).map(([id, [l]]) => chip(singCfg.part === id, l, `setSing('part','${id}')`)).join("") + `</div>`;
+    s = `<div class="grp">you sing</div><div class="chips">` +
+      VOICE_PARTS.map(([k, name]) => chip(myPart() === k, cap(name), `setSing('mine','${k}')`)).join("") +
+      chip(myPart() === null, "just listen", `setSing('mine','listen')`) + `</div>`;
     s += `<div class="grp">tempo</div><div class="chips">` +
       TEMPOS.map(([v, l]) => chip(singCfg.tempo === v, l, `setSing('tempo',${v})`)).join("") + `</div>`;
-    s += `<div class="grp">your part</div><div class="chips">` +
-      chip(singCfg.guide, "play it softly to guide me", `setSing('guide',true)`) + chip(!singCfg.guide, "I'm on my own", `setSing('guide',false)`) + `</div>`;
-    s += `<div class="pronote">Headphones help: then the mic hears only your voice.</div>`;
+    s += `<div class="pronote">Tap the voice buttons under the music to hear any part, or mute it. Headphones help: then the mic hears only you.</div>`;
   } else if (singCfg.drill === "int") {
     s += `<div class="grp">intervals</div><div class="chips">` +
       INTERVALS.map(([n, name]) => chip(singCfg.ints.includes(n), name, `flipSing('ints',${n})`)).join("") + `</div>`;
@@ -953,74 +963,82 @@ function flipSing(k, v) {
 }
 function startSing() { newExercise(); }
 function stopSing() { clearTimeout(nextTimer); cancelAnimationFrame(tuneRaf); stopSingSound(); ex = null; tune = null; trail = []; ladderY = null; }
-// ---------- tunes: sing a harmony (or the melody) over a public-domain tune, with a scrolling lane ----------
-// notes as "pitch:beats" (r = rest), in the tune's home key; harmony lines are worked out in that key
+// ---------- tunes: four-part (SATB) carols — hear any voices, sing yours, over a scrolling lane ----------
+// Sources: Praetorius 1609, Gruber and Holst hymn settings (Mutopia Project, public domain); Auld Lang Syne set for Tonus.
+// Notes are "pitch:beats" in quarter-note beats (r = rest).
 const TUNES = [
-  { id: "amazing", name: "Amazing Grace", tonic: 67, bpm: 76, notes:
-    "D4:1 G4:2 B4:.5 G4:.5 B4:2 A4:1 G4:2 E4:1 D4:2 D4:1 G4:2 B4:.5 G4:.5 B4:2 A4:1 D5:2 B4:1 " +
-    "D5:2 B4:.5 G4:.5 B4:2 A4:1 G4:2 E4:1 D4:2 D4:1 G4:2 B4:.5 G4:.5 B4:2 A4:1 G4:3" },
-  { id: "old100", name: "Old Hundredth", tonic: 67, bpm: 84, notes:
-    "G4:2 G4:1 F#4:1 E4:1 D4:1 G4:1 A4:1 B4:2 B4:2 B4:1 B4:1 A4:1 G4:1 C5:1 B4:1 A4:2 " +
-    "G4:2 A4:1 B4:1 A4:1 G4:1 E4:1 F#4:1 G4:2 D5:2 B4:1 G4:1 A4:1 C5:1 B4:1 A4:1 G4:2" },
-  { id: "auld", name: "Auld Lang Syne", tonic: 65, bpm: 84, notes:
-    "C4:1 F4:1.5 F4:.5 F4:1 A4:1 G4:1.5 F4:.5 G4:1 A4:1 F4:1.5 F4:.5 A4:1 C5:1 D5:3 " +
-    "D5:1 C5:1.5 A4:.5 A4:1 F4:1 G4:1.5 F4:.5 G4:1 A4:1 F4:1.5 D4:.5 D4:1 C4:1 F4:3" },
-  { id: "silent", name: "Silent Night", tonic: 60, bpm: 96, notes:
-    "G4:1.5 A4:.5 G4:1 E4:3 G4:1.5 A4:.5 G4:1 E4:3 D5:2 D5:1 B4:3 C5:2 C5:1 G4:3 " +
-    "A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3 A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3 " +
-    "D5:2 D5:1 F5:1.5 D5:.5 B4:1 C5:3 E5:3 C5:1 G4:1 E4:1 G4:1.5 F4:.5 D4:1 C4:3" },
-  { id: "ode", name: "Ode to Joy", tonic: 60, bpm: 104, notes:
-    "E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 E4:1.5 D4:.5 D4:2 " +
-    "E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 D4:1.5 C4:.5 C4:2" },
+  { id: "rose", name: "Lo, How a Rose E'er Blooming", sub: "Praetorius, 1609", bpm: 100, voices: {
+    S: "C5:2 C5:1 C5:1 D5:1 C5:1 C5:2 A4:2 Bb4:2 A4:1 G4:2 F4:2 E4:1 F4:2 C5:2 C5:1 C5:1 D5:1 C5:1 C5:2 A4:2 Bb4:2 A4:1 G4:2 F4:2 E4:1 F4:2 r:1 A4:1 G4:1 E4:1 F4:1 D4:1 C4:2 r:1 C5:1 C5:1 C5:1 D5:1 C5:1 C5:2 A4:2 Bb4:2 A4:1 G4:2 F4:2 E4:1 F4:4",
+    A: "A4:2 A4:1 F4:1 F4:1 F4:1 E4:2 D4:2 D4:2 C4:1 C4:1 D4:1.5 A3:0.5 C4:1 C4:1 C4:2 A4:2 A4:1 F4:1 F4:1 F4:1 E4:2 D4:2 D4:2 C4:1 C4:1 D4:1.5 A3:0.5 C4:1 C4:1 C4:2 r:1 F4:1 D4:1 C4:1 C4:1 B3:1 C4:0.5 D4:0.5 E4:1 r:1 E4:1 G4:1 F4:1 F4:1 F4:1 E4:2 D4:2 D4:2 F4:1 D4:1 E4:1 F4:1 G4:1 C4:1 C4:4",
+    T: "C4:2 C4:1 A3:1 Bb3:1 A3:1 G3:2 F3:2 F3:2 A3:1 C4:1 Bb3:1 A3:2 G3:1 A3:2 C4:2 C4:1 A3:1 Bb3:1 A3:1 G3:2 F3:2 F3:2 A3:1 C4:1 Bb3:1 A3:2 G3:1 A3:2 r:1 C4:1 Bb3:1 A3:1 A3:1 G3:1 G3:2 r:1 G3:1 G3:1 A3:1 Bb3:1 A3:1 G3:2 Gb3:2 G3:2 C4:1 Bb3:1 A3:2 G3:2 A3:4",
+    B: "F3:2 F3:1 F3:1 Bb3:1 F3:1 C3:2 D3:2 Bb2:2 F3:1 E3:1 D3:2 C3:2 F2:2 F3:2 F3:1 F3:1 Bb3:1 F3:1 C3:2 D3:2 Bb2:2 F3:1 E3:1 D3:2 C3:2 F2:2 r:1 F3:1 G3:1 A3:1 F3:1 G3:1 C3:2 r:1 C3:1 E3:1 F3:1 Bb2:1 F3:1 C3:2 D3:2 G2:2 A2:1 Bb2:1 C3:2 C3:2 F2:4",
+  } },
+  { id: "silent", name: "Silent Night", sub: "Gruber, 1818", bpm: 84, voices: {
+    S: "F4:0.75 G4:0.25 F4:0.5 D4:1.5 F4:0.75 G4:0.25 F4:0.5 D4:1.5 C5:1 C5:0.5 A4:1.5 Bb4:1 Bb4:0.5 F4:1.5 G4:1 G4:0.5 Bb4:0.75 A4:0.25 G4:0.5 F4:0.75 G4:0.25 F4:0.5 D4:1.5 G4:1 G4:0.5 Bb4:0.75 A4:0.25 G4:0.5 F4:0.75 G4:0.25 F4:0.5 D4:1.5 C5:1 C5:0.5 Eb5:0.75 C5:0.25 A4:0.5 Bb4:1.5 D5:1.5 Bb4:0.75 F4:0.25 D4:0.5 F4:0.75 Eb4:0.25 C4:0.5 Bb3:3",
+    A: "D4:0.75 Eb4:0.25 D4:0.5 Bb3:1.5 D4:0.75 Eb4:0.25 D4:0.5 Bb3:1.5 Eb4:1 Eb4:0.5 C4:1.5 D4:1 D4:0.5 D4:1.5 Eb4:1 Eb4:0.5 G4:0.75 F4:0.25 Eb4:0.5 D4:0.75 Eb4:0.25 D4:0.5 Bb3:1.5 Eb4:1 Eb4:0.5 G4:0.75 F4:0.25 Eb4:0.5 D4:0.75 Eb4:0.25 D4:0.5 Bb3:1.5 Eb4:1 Eb4:0.5 A4:0.75 Eb4:0.25 C4:0.5 D4:1.5 F4:1.5 D4:0.75 F4:0.25 Bb3:0.5 D4:0.75 C4:0.25 A3:0.5 Bb3:3",
+    T: "Bb3:1 Bb3:0.5 F3:1.5 Bb3:1 Bb3:0.5 F3:1.5 A3:1 A3:0.5 F3:1.5 F3:1 F3:0.5 Bb3:1.5 Bb3:1 Bb3:0.5 G3:0.75 A3:0.25 Bb3:0.5 Bb3:0.75 Bb3:0.25 Bb3:0.5 F3:1.5 Bb3:1 Bb3:0.5 G3:0.75 A3:0.25 Bb3:0.5 Bb3:0.75 Bb3:0.25 Bb3:0.5 F3:1.5 A3:1 A3:0.5 C4:0.75 A3:0.25 F3:0.5 F3:1.5 Bb3:1.5 Bb3:1 F3:0.5 F3:0.75 F3:0.25 Eb3:0.5 D3:3",
+    B: "Bb2:1 Bb2:0.5 Bb2:1.5 Bb2:1 Bb2:0.5 Bb2:1.5 F3:1 F3:0.5 F3:1.5 Bb2:1 Bb2:0.5 Bb2:1.5 Eb3:1 Eb3:0.5 Eb3:0.75 Eb3:0.25 Eb3:0.5 Bb2:0.75 Bb2:0.25 Bb2:0.5 Bb2:1.5 Eb3:1 Eb3:0.5 Eb3:0.75 Eb3:0.25 Eb3:0.5 Bb2:0.75 Bb2:0.25 Bb2:0.5 Bb2:1.5 F3:1 F3:0.5 F3:0.75 F3:0.25 F3:0.5 Bb2:2 Bb2:1 F3:1 F3:0.5 F2:0.75 F2:0.25 F2:0.5 Bb2:3",
+  } },
+  { id: "bleak", name: "In the Bleak Midwinter", sub: "Holst, 1906", bpm: 76, voices: {
+    S: "A4:1 A4:1.5 Bb4:0.5 C5:1 A4:1 G4:2 F4:2 G4:1.5 A4:0.5 G4:1 D4:1 G4:3 r:1 A4:1.5 Bb4:0.5 C5:1 A4:1 G4:2 F4:2 G4:1 A4:1 G4:1.5 F4:0.5 F4:3 r:1 Bb4:1.5 A4:0.5 Bb4:1 C5:1 D5:1 D5:1 A4:2 C5:1 A4:1 G4:1 F4:1 E4:3 A4:1 A4:1.5 Bb4:0.5 C5:1 A4:1 G4:2 F4:2 G4:1 A4:1 G4:1.5 F4:0.5 F4:3",
+    A: "F4:1 F4:1.5 F4:0.5 F4:1 C4:1 D4:2 D4:2 D4:1.5 D4:0.5 D4:1 C4:1 Bb3:3 r:1 C4:1.5 F4:0.5 F4:1 C4:1 D4:2 D4:2 F4:1 F4:1 E4:1.5 F4:0.5 F4:3 r:1 F4:1.5 F4:0.5 F4:1 Eb4:1 D4:1 D4:1 F4:2 F4:1 E4:1 D4:1 D4:1 C4:3 C4:1 C4:1.5 F4:0.5 F4:1 C4:1 D4:2 D4:2 F4:2 E4:1.5 F4:0.5 F4:3",
+    T: "C4:1 C4:1.5 C4:0.5 C4:1 F3:1 A3:2 A3:2 G3:1.5 D3:0.5 D3:1 F3:1 F3:2 E3:1 r:1 F3:1.5 C4:0.5 C4:1 F3:1 A3:2 A3:2 D4:1 D4:1 Bb3:1.5 A3:0.5 A3:3 r:1 Bb3:1.5 C4:0.5 Bb3:1 A3:1 Bb3:1 Bb3:1 A3:2 F3:1 C4:1 Bb3:1 A3:1 G3:3 F3:1 F3:1.5 C4:0.5 C4:1 F3:1 A3:2 A3:2 D4:2 Bb3:1.5 A3:0.5 A3:3",
+    B: "F3:1 F3:1.5 G3:0.5 A3:1 F3:1 D3:2 D3:2 Bb2:1.5 C3:0.5 Bb2:1 A2:1 G2:2 C3:1 r:1 F3:1.5 G3:0.5 A3:1 F3:1 D3:2 D3:2 Bb2:1 Bb2:1 C3:1.5 F3:0.5 F3:3 r:1 D3:1.5 F3:0.5 D3:1 C3:1 Bb2:1 Bb2:1 D3:2 A2:1 A2:1 Bb2:1 Bb2:1 C3:3 F3:1 F3:1.5 G3:0.5 A3:1 F3:1 D3:2 D3:2 Bb2:2 C3:1.5 F3:0.5 F3:3",
+  } },
+  { id: "auld", name: "Auld Lang Syne", sub: "Scottish air · set for Tonus", bpm: 84, voices: {
+    S: "C4:1 F4:1.5 F4:.5 F4:1 A4:1 G4:1.5 F4:.5 G4:1 A4:1 F4:1.5 F4:.5 A4:1 C5:1 D5:3 D5:1 C5:1.5 A4:.5 A4:1 F4:1 G4:1.5 F4:.5 G4:1 A4:1 F4:1.5 D4:.5 D4:1 C4:1 F4:3",
+    A: "Bb3:1 C4:4 E4:3 F4:1 C4:2 F4:2 F4:4 F4:3 C4:1 E4:3 F4:1 D4:2 Bb3:1 Bb3:1 A3:3",
+    T: "E3:1 A3:4 Bb3:3 A3:1 A3:4 Bb3:4 A3:4 Bb3:3 C4:1 Bb3:2 G3:1 E3:1 F3:3",
+    B: "C3:1 F2:3 F3:1 C3:3 F3:1 F3:4 Bb2:4 F2:4 C3:3 A2:1 Bb2:3 C3:1 F2:3",
+  } },
 ];
-const PARTS = { melody: ["the melody", 0], above3: ["a 3rd above", 2], below3: ["a 3rd below", -2], below6: ["a 6th below", -5] };
+const VOICE_PARTS = [["S", "soprano"], ["A", "alto"], ["T", "tenor"], ["B", "bass"]];
+const VCOL = { S: "#7b2f3a", A: "#6f8a68", T: "#a37a4a", B: "#4f6475" };
 const TEMPOS = [[0.75, "slow"], [0.9, "steady"], [1, "full speed"]];
-const SCALE = [0, 2, 4, 5, 7, 9, 11], LEAD = 2.5, TUNE_TOL = 50;   // a moving line is judged within ±50 cents
+const LEAD = 2.5, TUNE_TOL = 50;   // a moving line is judged within ±50 cents
 function noteMidi(s) {
   const m = /^([A-G])([#b]?)(\d)$/.exec(s);
   return 12 * (+m[3] + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
-}
-// move a note up or down by scale steps in the tune's key: a "3rd" is two steps, so harmonies stay in key
-function diatonic(m, steps, tonic) {
-  const rel = ((m - tonic) % 12 + 12) % 12, base = m - rel;
-  let i = SCALE.length - 1; while (SCALE[i] > rel) i--;
-  const j = i + steps, o = Math.floor(j / 7), k = ((j % 7) + 7) % 7;
-  return base + 12 * o + SCALE[k] + (rel - SCALE[i]);
 }
 function parseTune(spec) {
   let t = 0;
   return spec.trim().split(/\s+/).map(tok => { const [n, d] = tok.split(":"); const x = { m: n === "r" ? null : noteMidi(n), t, d: +d }; t += +d; return x; })
     .filter(x => x.m !== null);
 }
-let tune = null, tuneRaf = 0, tuneVoice = null, tuneVoiceAt = 0;
-// note names spelled for the key the tune lands in: flats in F, B♭, E♭…, sharps otherwise
-const tpc = m => { const i = ((m % 12) + 12) % 12; return tune && tune.flat && FLATS[i] ? FLATS[i] : NAMES[i]; };
-function loadTune() {
+let tune = null, tuneRaf = 0, tuneVoice = null, tuneVoiceAt = 0, tuneGains = {};
+const tpc = m => { const i = ((m % 12) + 12) % 12; return FLATS[i] || NAMES[i]; };   // these carols are all in flat keys
+const myPart = () => singCfg.mine === "listen" ? null : (singCfg.mine || { soprano: "S", alto: "A", tenor: "T", bass: "B" }[singCfg.voice]);
+const partName = k => k ? VOICE_PARTS.find(p => p[0] === k)[1] : "just listening";
+function loadTune(keepPos = false) {
   cancelAnimationFrame(tuneRaf); stopSingSound();
-  const T = TUNES.find(x => x.id === singCfg.tune) || TUNES[0], mel = parseTune(T.notes), part = singCfg.part;
-  const sung = mel.map(n => ({ ...n, m: part === "melody" ? n.m : diatonic(n.m, PARTS[part][1], T.tonic) }));
-  const other = part === "melody" ? mel.map(n => ({ ...n, m: diatonic(n.m, -2, T.tonic) })) : mel.map(n => ({ ...n }));
-  // move the whole tune into your voice: centre the part you sing in your range
-  const [lo, hi] = VOICE_RANGE[singCfg.voice], ms = sung.map(n => n.m);
-  const shift = Math.round((lo + hi) / 2 - (Math.min(...ms) + Math.max(...ms)) / 2);
-  const spb = 60 / (T.bpm * singCfg.tempo);
-  for (const n of sung.concat(other)) { n.m += shift; n.t *= spb; n.d *= spb; }
+  const pos = keepPos && tune ? tune.pos : 0;
+  const T = TUNES.find(x => x.id === singCfg.tune) || TUNES[0], spb = 60 / (T.bpm * singCfg.tempo), v = {};
+  for (const [k] of VOICE_PARTS) v[k] = parseTune(T.voices[k]).map(n => ({ ...n, t: n.t * spb, d: n.d * spb }));
+  const mine = myPart(), sung = mine ? v[mine] : [];
   sung.forEach(n => { n.frames = 0; n.voiced = 0; n.hits = 0; n.result = null; });
-  const all = sung.concat(other).map(n => n.m);
-  const key = ((T.tonic + shift) % 12 + 12) % 12;
-  tune = { T, sung, other, start: null, done: false, st: -LEAD, trail: [], hit: 0, flat: [1, 3, 5, 8, 10].includes(key),
-           end: Math.max(...sung.map(n => n.t + n.d)), lo: Math.min(...all) - 1, hi: Math.max(...all) + 1 };
-  renderTune(); drawLane(-LEAD);
+  const all = Object.values(v).flat();
+  tune = { T, v, mine, sung, start: null, done: false, st: pos, pos, trail: [], hit: 0, total: 0,
+           end: Math.max(...all.map(n => n.t + n.d)), lo: Math.min(...all.map(n => n.m)) - 1, hi: Math.max(...all.map(n => n.m)) + 1 };
+  renderTune(); drawLane(pos);
 }
 function startTune() {
-  loadTune();                                        // fresh scores each time
-  const c = audio();
+  loadTune(true);
+  const c = audio(), from = tune.pos;
+  tuneGains = {};
+  for (const [k] of VOICE_PARTS) {
+    const g = c.createGain(); g.gain.value = voiceLevel(k); g.connect(c.destination); tuneGains[k] = g;
+  }
+  tune.sung.forEach(n => { if (n.t + n.d <= from) n.result = "skip"; });
   try {
-    singNote(tune.sung[0].m, 0, 1.3, 0.26);          // your starting note, before the tune begins
-    tune.other.forEach(n => singNote(n.m, LEAD + n.t, n.d * 0.92, 0.2));
-    if (singCfg.guide) tune.sung.forEach(n => singNote(n.m, LEAD + n.t, n.d * 0.92, 0.07));
+    const first = tune.sung.find(n => n.t + n.d > from);
+    if (first) singNote(first.m, 0, 1.3, 0.26);          // your starting note, before the music begins
+    for (const [k] of VOICE_PARTS) for (const n of tune.v[k]) {
+      if (n.t + n.d <= from) continue;
+      const s0 = Math.max(n.t, from);
+      singNote(n.m, LEAD + s0 - from, (n.t + n.d - s0) * 0.94, 0.16, tuneGains[k]);
+    }
   } catch (e) {}
-  tune.start = c.currentTime + LEAD;
+  tune.start = c.currentTime + LEAD - from;            // song time = audio clock − start
   renderTune();
   const frame = () => {
     if (!tune || tune.start === null) return;
@@ -1031,75 +1049,116 @@ function startTune() {
 }
 function stopTune() {
   cancelAnimationFrame(tuneRaf); stopSingSound();
-  if (tune) { tune.start = null; renderTune(); }
+  if (tune) { tune.start = null; tune.pos = Math.max(0, Math.min(tune.end, tune.st)); renderTune(); drawLane(tune.pos); }
 }
-// one moment of the tune: score the note you should be on and draw the lane
+function rewindTune() { if (tune && tune.start !== null) stopTune(); if (tune) { tune.pos = 0; tune.done = false; tune.trail = []; renderTune(); drawLane(0); } }
+// how loud each voice plays: muted voices silent, your own part softer (it's a guide)
+const voiceLevel = k => singCfg.hear[k] ? (k === (tune && tune.mine) ? 0.45 : 1) : 0;
+function toggleVoice(k) {
+  singCfg.hear[k] = !singCfg.hear[k]; save();
+  if (tune && tune.start !== null && tuneGains[k]) tuneGains[k].gain.setTargetAtTime(voiceLevel(k), ctx.currentTime, 0.03);
+  else if (tune) playChordAt(tune.pos);                   // paused: hear the chord with this voice in or out
+  renderTune(); if (tune) drawLane(tune.start !== null ? tune.st : tune.pos);
+}
+// paused: hear what the voices that are on sing at this moment
+function playChordAt(st) {
+  if (!tune) return;
+  stopSingSound();
+  try {
+    for (const [k] of VOICE_PARTS) {
+      if (!singCfg.hear[k]) continue;
+      const n = tune.v[k].find(x => st >= x.t && st < x.t + x.d) || tune.v[k].find(x => x.t >= st);
+      if (n) singNote(n.m, 0, 1.4, 0.2);
+    }
+  } catch (e) {}
+}
+// one moment of the music: score the note you should be on and draw the lane
 function tuneStep(st, f) {
   if (!tune) return;
   tune.st = st;
+  const s = document.getElementById("sstatus");
   const cur = tune.sung.find(n => st >= n.t && st < n.t + n.d);
-  const near = cur || tune.sung.reduce((a, n) => Math.abs(n.t - st) < Math.abs(a.t - st) ? n : a);
   let c = null;
-  if (st >= 0) {
+  if (tune.mine && st >= tune.pos) {
+    const near = cur || tune.sung.reduce((a, n) => Math.abs(n.t - st) < Math.abs(a.t - st) ? n : a);
     if (f) {
       const m = 69 + 12 * Math.log2(f / A4), fold = m + 12 * Math.round((near.m - m) / 12);   // an octave off still counts
       tune.trail.push({ t: st, m: fold });
       if (cur) c = (fold - cur.m) * 100;
     } else tune.trail.push({ t: st, m: null });
     tune.trail = tune.trail.filter(p => st - p.t < 4);
+    if (cur && cur.result !== "skip") { cur.frames++; if (c !== null) { cur.voiced++; if (Math.abs(c) <= TUNE_TOL) cur.hits++; } }
+    for (const n of tune.sung) if (!n.result && st >= n.t + n.d)
+      n.result = n.frames > 0 && n.voiced >= 0.3 * n.frames && n.hits >= 0.5 * n.voiced ? "hit" : "miss";
   }
-  if (cur) { cur.frames++; if (c !== null) { cur.voiced++; if (Math.abs(c) <= TUNE_TOL) cur.hits++; } }
-  for (const n of tune.sung) if (!n.result && st >= n.t + n.d)
-    n.result = n.frames > 0 && n.voiced >= 0.3 * n.frames && n.hits >= 0.5 * n.voiced ? "hit" : "miss";
-  const s = document.getElementById("sstatus");
-  if (st < 0) { s.innerHTML = `your first note: ${acc(tpc(tune.sung[0].m))}<sub>${Math.floor(tune.sung[0].m / 12) - 1}</sub> · ${Math.ceil(-st)}…`; s.className = "status"; }
+  if (st < tune.pos) {
+    const first = tune.sung.find(n => n.t + n.d > tune.pos);
+    s.innerHTML = first ? `your first note: ${acc(tpc(first.m))}<sub>${Math.floor(first.m / 12) - 1}</sub> · ${Math.ceil(tune.pos - st)}…` : `${Math.ceil(tune.pos - st)}…`;
+    s.className = "status";
+  } else if (!tune.mine) { s.innerHTML = "listening · tap a voice to bring it in or out"; s.className = "status"; }
   else if (c !== null) { const ok = Math.abs(c) <= TUNE_TOL; s.innerHTML = ok ? "on it" : c < 0 ? "flat — up a little" : "sharp — down a little"; s.className = "status " + (ok ? "intune" : "off"); }
   else if (cur) { s.innerHTML = `sing ${acc(tpc(cur.m))}`; s.className = "status"; }
   drawLane(st);
   if (st > tune.end + 0.4) finishTune();
 }
 function finishTune() {
-  cancelAnimationFrame(tuneRaf); tune.start = null; tune.done = true;
-  const n = tune.sung.length, hit = tune.sung.filter(x => x.result === "hit").length, pct = Math.round(100 * hit / n), key = tune.T.id + ":" + singCfg.part;
-  tune.hit = hit;
-  singCfg.tuneBest = singCfg.tuneBest || {};
-  singCfg.tuneBest[key] = Math.max(singCfg.tuneBest[key] || 0, pct); save();
+  cancelAnimationFrame(tuneRaf); tune.start = null; tune.done = true; tune.pos = 0;
   const s = document.getElementById("sstatus");
-  s.innerHTML = pct >= 50 ? `✓ ${hit} of ${n} notes · ${pct}%` : `${hit} of ${n} notes — try it slower?`;
-  s.className = "status " + (pct >= 50 ? "intune" : "off");
+  if (tune.mine) {
+    const judged = tune.sung.filter(x => x.result !== "skip"), hit = judged.filter(x => x.result === "hit").length, n = judged.length;
+    const pct = n ? Math.round(100 * hit / n) : 0, key = tune.T.id + ":" + tune.mine;
+    tune.hit = hit; tune.total = n;
+    singCfg.tuneBest = singCfg.tuneBest || {};
+    singCfg.tuneBest[key] = Math.max(singCfg.tuneBest[key] || 0, pct); save();
+    s.innerHTML = pct >= 50 ? `✓ ${hit} of ${n} notes · ${pct}%` : `${hit} of ${n} notes — try it slower?`;
+    s.className = "status " + (pct >= 50 ? "intune" : "off");
+  } else { s.innerHTML = "the end · ▶ to hear it again"; s.className = "status"; }
   renderTune();
-}
-function nextTune() {
-  const i = TUNES.findIndex(t => t.id === singCfg.tune);
-  singCfg.tune = TUNES[(i + 1) % TUNES.length].id; save(); loadTune();
 }
 function renderTune() {
   if (!tune) return;
   setTabs("tune");
-  document.getElementById("prompt").innerHTML = tune.T.name;
-  document.getElementById("psub").innerHTML = singCfg.part === "melody" ? "you sing the melody · a harmony plays"
-    : `you sing ${PARTS[singCfg.part][0]} · the melody plays`;
-  document.getElementById("againBtn").innerHTML = tune.start !== null ? "■ stop" : tune.done ? "▶ again" : "▶ sing";
-  document.getElementById("setBtn").innerHTML = `${cap(singCfg.voice)} · ${PARTS[singCfg.part][0]}`;
-  const best = (singCfg.tuneBest || {})[tune.T.id + ":" + singCfg.part];
-  document.getElementById("score").textContent = best !== undefined ? `best ${best}% on this part` : "headphones help: the mic hears your voice, not the phone";
-  if (tune.start === null && !tune.done) { const s = document.getElementById("sstatus"); s.innerHTML = "tap ▶ sing to start"; s.className = "status"; }
-}
-// the lane: bars for your notes scroll toward the line; the other part shows faintly; your voice is the red trail
-function drawLane(st) {
-  const PPS = 46, PX = 74, lo = tune.lo, hi = tune.hi, rh = 196 / (hi - lo);
-  const y = m => 12 + (hi - m) / (hi - lo) * 196, x = t => PX + (t - st) * PPS;
-  let s = "";
-  for (let m = lo; m <= hi; m++) s += `<line class="semi ${m % 12 === 0 ? "c" : ""}" x1="0" x2="300" y1="${y(m).toFixed(1)}" y2="${y(m).toFixed(1)}"/>`;
-  for (const n of tune.other) {
-    const x0 = x(n.t), x1 = x(n.t + n.d); if (x1 < 0 || x0 > 300) continue;
-    s += `<rect class="ob" x="${x0.toFixed(1)}" y="${(y(n.m) - 3).toFixed(1)}" width="${Math.max(1, x1 - x0 - 2).toFixed(1)}" height="6" rx="3"/>`;
+  document.getElementById("tuneBtn").innerHTML = `<b>${tune.T.name}</b><span class="caret">▼</span>`;
+  document.getElementById("psub").innerHTML = tune.mine
+    ? `you sing ${partName(tune.mine)} · tap a voice to hear it or mute it` : "tap a voice to hear it or mute it";
+  document.getElementById("againBtn").innerHTML = tune.start !== null ? "■ stop" : tune.pos > 0.05 ? "▶ from here" : tune.mine ? "▶ sing" : "▶ play";
+  document.getElementById("nextBtn").innerHTML = "⟲ from the top";
+  document.getElementById("setBtn").innerHTML = `${cap(partName(tune.mine))} · ${TEMPOS.find(x => x[0] === singCfg.tempo)[1]}`;
+  document.getElementById("voices").innerHTML = VOICE_PARTS.map(([k, name]) =>
+    `<button class="vchip ${singCfg.hear[k] ? "on" : ""} ${k === tune.mine ? "mine" : ""}" onclick="toggleVoice('${k}')" aria-label="${name}: ${singCfg.hear[k] ? "on" : "muted"}">
+      <span class="sw" style="background:${VCOL[k]}"></span>${name}</button>`).join("");
+  const best = tune.mine && (singCfg.tuneBest || {})[tune.T.id + ":" + tune.mine];
+  document.getElementById("score").textContent = best !== undefined && best !== null && tune.mine ? `best ${best}% singing ${partName(tune.mine)}`
+    : "headphones help: the mic hears your voice, not the phone";
+  if (tune.start === null && !tune.done) {
+    const s = document.getElementById("sstatus");
+    s.innerHTML = tune.pos > 0.05 ? "paused · tap the music to hear the chord" : "tap ▶ to start · drag the music to move";
+    s.className = "status";
   }
-  for (const n of tune.sung) {
-    const x0 = x(n.t), x1 = x(n.t + n.d); if (x1 < 0 || x0 > 300) continue;
-    const cur = st >= n.t && st < n.t + n.d, w = Math.max(2, x1 - x0 - 2), h = Math.max(6, rh * 0.8);
-    s += `<rect class="nb ${n.result || ""} ${cur ? "cur" : ""}" x="${x0.toFixed(1)}" y="${(y(n.m) - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="4"/>`;
-    if (w > 20) s += `<text class="nt ${n.result || ""}" x="${(x0 + 5).toFixed(1)}" y="${y(n.m).toFixed(1)}">${accSvg(tpc(n.m))}</text>`;
+}
+// the lane: every voice as a coloured line of bars scrolling toward the playhead; yours outlined, with your voice's trail
+function drawLane(st) {
+  const PPS = 46, PX = 74, lo = tune.lo, hi = tune.hi, rh = 296 / (hi - lo);
+  const y = m => 12 + (hi - m) / (hi - lo) * 296, x = t => PX + (t - st) * PPS;
+  let s = "";
+  for (let m = lo; m <= hi; m++) if (m % 12 === 0 || m % 12 === 5) s += `<line class="semi ${m % 12 === 0 ? "c" : ""}" x1="0" x2="300" y1="${y(m).toFixed(1)}" y2="${y(m).toFixed(1)}"/>`;
+  for (const [k] of VOICE_PARTS) {
+    if (k === tune.mine) continue;
+    const op = singCfg.hear[k] ? 0.8 : 0.15;
+    for (const n of tune.v[k]) {
+      const x0 = x(n.t), x1 = x(n.t + n.d); if (x1 < 0 || x0 > 300) continue;
+      s += `<rect x="${x0.toFixed(1)}" y="${(y(n.m) - 2.5).toFixed(1)}" width="${Math.max(1, x1 - x0 - 1.5).toFixed(1)}" height="5" rx="2.5" fill="${VCOL[k]}" opacity="${op}"/>`;
+    }
+  }
+  if (tune.mine) {
+    const col = VCOL[tune.mine];
+    for (const n of tune.sung) {
+      const x0 = x(n.t), x1 = x(n.t + n.d); if (x1 < 0 || x0 > 300) continue;
+      const cur = st >= n.t && st < n.t + n.d, w = Math.max(2, x1 - x0 - 2), h = Math.max(8, rh * 1.1);
+      const fill = n.result === "hit" ? col : cur ? "rgba(123,47,58,.14)" : "var(--card)";
+      s += `<rect class="nb ${n.result || ""}" x="${x0.toFixed(1)}" y="${(y(n.m) - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${fill}" stroke="${col}" opacity="${n.result === "miss" ? 0.45 : 1}"/>`;
+      if (w > 20) s += `<text class="nt ${n.result || ""}" x="${(x0 + 5).toFixed(1)}" y="${y(n.m).toFixed(1)}">${accSvg(tpc(n.m))}</text>`;
+    }
   }
   let d = "", pen = false, last = null;
   for (const p of tune.trail) {
@@ -1107,14 +1166,35 @@ function drawLane(st) {
     const yy = y(Math.max(lo - 0.4, Math.min(hi + 0.4, p.m)));
     d += `${pen ? "L" : "M"}${x(p.t).toFixed(1)} ${yy.toFixed(1)}`; pen = true; last = p.t > st - 0.12 ? yy : null;
   }
-  // key: which bars are the tune playing, which are yours
-  const otherName = singCfg.part === "melody" ? "harmony" : "melody";
-  s += `<rect class="ob" x="118" y="0" width="16" height="6" rx="3"/><text class="key" x="138" y="3">${otherName} (plays)</text>
-    <rect class="nb" x="244" y="-2" width="16" height="10" rx="3"/><text class="key" x="264" y="3">you</text>`;
-  s += `<line class="ph" x1="${PX}" x2="${PX}" y1="4" y2="216"/><path class="trail" d="${d}"/>`;
+  s += `<line class="ph" x1="${PX}" x2="${PX}" y1="4" y2="316"/><path class="trail" d="${d}"/>`;
   if (last !== null) s += `<circle class="vdot" cx="${PX}" cy="${last.toFixed(1)}" r="6"/>`;
   document.getElementById("lane").innerHTML = s;
 }
+// paused: drag the lane to move through the music, tap it to hear the chord at the playhead
+(function laneTouch() {
+  const el = document.getElementById("lane");
+  if (!el || !el.addEventListener) return;
+  let x0 = null, p0 = 0, moved = false;
+  el.addEventListener("pointerdown", e => { if (!tune || tune.start !== null) return; x0 = e.clientX; p0 = tune.pos; moved = false; el.setPointerCapture && el.setPointerCapture(e.pointerId); });
+  el.addEventListener("pointermove", e => {
+    if (x0 === null) return;
+    const r = el.getBoundingClientRect(), scale = Math.min(r.width / 300, r.height / 320), dx = (e.clientX - x0) / scale;
+    if (Math.abs(dx) > 4) moved = true;
+    if (moved) { tune.pos = Math.max(0, Math.min(tune.end, p0 - dx / 46)); tune.done = false; tune.trail = []; drawLane(tune.pos); renderTune(); }
+  });
+  const up = () => { if (x0 === null) return; x0 = null; if (!moved) playChordAt(tune.pos); else playChordAt(tune.pos); };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", () => { x0 = null; });
+})();
+// the carol menu
+function openTunePicker() {
+  document.getElementById("ptitle").innerHTML = "Carols<i>four-part harmony · pick one to learn</i>";
+  document.getElementById("pback").style.visibility = "hidden";
+  document.getElementById("plist").innerHTML = TUNES.map(t => `<button class="row ${t.id === singCfg.tune ? "on" : ""}" onclick="pickTune('${t.id}')">
+    <span class="rt"><span class="rn">${t.name}</span><span class="rs">${t.sub} · soprano, alto, tenor, bass</span></span>
+    <span class="chev">${t.id === singCfg.tune ? "✓" : ""}</span></button>`).join("");
+  document.getElementById("sheet").classList.add("open");
+}
+function pickTune(id) { singCfg.tune = id; save(); singDirty = false; closePicker(); loadTune(); }
 function setTabs(d) {
   document.getElementById("tabInt").classList.toggle("on", d === "int");
   document.getElementById("tabChord").classList.toggle("on", d === "chord");
