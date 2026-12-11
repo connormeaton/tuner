@@ -15,12 +15,16 @@ global.navigator = {};
 global.location = { protocol: "file:" };
 global.localStorage = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } };
 // minimal fake Web Audio
-const log = [];
+const log = []; let lastWave = null, lastPluck = null;
 const param = v => ({ value: v, setValueAtTime(x) { this.value = x; }, linearRampToValueAtTime(x) { this.value = x; },
   setTargetAtTime(x) { this.value = x; log.push(["glide", x]); }, cancelScheduledValues() {} });
 global.window = { AudioContext: function () {
   return { currentTime: 0, state: "running", destination: {}, resume() {},
-    createOscillator() { const o = { type: "", frequency: param(0), connect() {}, start() { log.push(["start", o.frequency.value]); }, stop() { log.push(["stop"]); } }; return o; },
+    createOscillator() { const o = { type: "", frequency: param(0), connect() {}, setPeriodicWave(w) { o.wave = w; lastWave = w; }, start() { log.push(["start", o.frequency.value]); }, stop() { log.push(["stop"]); } }; return o; },
+    createPeriodicWave(real, imag) { return { real, imag }; },
+    createBiquadFilter() { return { type: "", Q: { value: 0 }, frequency: { value: 0, setTargetAtTime(x) { this.value = x; } }, connect() {} }; },
+    createBuffer(ch, n, sr) { const d = new Float32Array(n); return { length: n, sampleRate: sr, getChannelData: () => d }; },
+    createBufferSource() { const b = { buffer: null, connect() {}, start() { log.push(["pluck"]); lastPluck = b.buffer; }, stop() {} }; return b; },
     createGain() { return { gain: param(1), connect() {} }; },
     sampleRate: 48000,
     createMediaStreamSource() { return { connect() {}, disconnect() {} }; },
@@ -120,9 +124,9 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     check("picking Double C closes the sheet and shows banjo · Double C", !document.getElementById("sheet").classList.contains("open") && els.instBtn.innerHTML.includes("Five-string banjo") && els.instBtn.innerHTML.includes("Double C") && document.body.classList.contains("inst"));
     check("banjo strings drawn with the short 5th string", els.strings.innerHTML.includes('y1="178"') && (els.strings.innerHTML.match(/class="s /g) || []).length === 5);
     selectString(0);
-    check("tapping the 5th string plays g4 at 392.00 Hz", playing && near(log.at(-1)[1], 392) && els.hz.textContent === "string 5 · 392.00 Hz");
+    check("tapping the 5th string plays g4 at 392.00 Hz", playing && near(sounding, 392) && els.hz.textContent === "string 5 · 392.00 Hz");
     selectString(1);
-    check("tapping the 4th string glides to C3 130.81 Hz", near(log.at(-1)[1], 130.8128) && els.hz.textContent === "string 4 · 130.81 Hz");
+    check("tapping the 4th string moves to C3 130.81 Hz", near(sounding, 130.8128) && els.hz.textContent === "string 4 · 130.81 Hz");
     selectString(1);
     check("tapping the same string again stops it", !playing);
     check("instrument and tuning are remembered", JSON.parse(localStorage.d.tuner_v1).inst === "banjo" && JSON.parse(localStorage.d.tuner_v1).tuning === 1);
@@ -140,6 +144,21 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     lockString(5); check("tap again to unlock", lock === -1);
     check("low B on a five-string bass (30.87 Hz) is heard", (p => p && Math.abs(1200 * Math.log2(p.freq / 30.87)) < 2)(detectPitch(tone(30.87, [[1, 1]], 4096), SR, 25)));
     listening = false;
+    // ---- warmer sound ----
+    const heard = (b, lo = 50) => (p => p && p.freq)(detectPitch(b.getChannelData(0).subarray(3000, 7096), SR, lo));
+    const centsOff = (a, b) => Math.abs(1200 * Math.log2(a / b));
+    pickTuning("banjo", 0); selectString(1);
+    check("banjo plays a plucked string, replucked while held", log.at(-1)[0] === "pluck" && cur.v === VOICES.banjo);
+    stopTone(); pickTuning("guitar", 0); selectString(0);
+    check("guitar low E is a plucked string at exactly 82.41 Hz", cur.v === VOICES.guitar && centsOff(heard(lastPluck), 82.407) < 2);
+    const lowE = harmonics(82.407, VOICES.guitar), pw = a => a.reduce((s, x) => s + x * x, 0);
+    check("most of the low E's sound is in overtones a phone speaker can play (above 150 Hz)", pw(lowE.slice(1)) / pw(lowE) > 0.7);
+    stopTone(); pickTuning("bass", 4); selectString(0);
+    check("five-string bass low B (30.87 Hz) still sounds at its true pitch", centsOff(heard(lastPluck, 25), 30.868) < 3);
+    stopTone(); const starts0 = log.filter(e => e[0] === "start").length; pickTuning("cello", 0); selectString(0);
+    check("cello plays a sustained bowed tone, rich in overtones", cur.v === VOICES.bowed && lastWave.imag.length > 20 && near(sounding, 65.4064));
+    selectString(3); check("bowed tone glides between strings without restarting", near(log.at(-1)[1], 220) && log.filter(e => e[0] === "start").length === starts0 + 1);
+    stopTone();
     pickInstrument(null); check("Chromatic brings back the circle and piano", !document.body.classList.contains("inst") && els.instBtn.innerHTML.includes("Chromatic"));
   `);
   process.exit(failures ? 1 : 0);
