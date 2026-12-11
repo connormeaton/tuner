@@ -220,6 +220,52 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     toggleSing(); check("and back", singing && !listening && ex !== null); clearTimeout(nextTimer);
     check("back button leaves the trainer", handleBack() === true && !singing && ex === null);
   `);
+  // ---- tunes ----
+  peek(`
+    check("intervals trimmed to the harmony ones: 3rds, 4th, 5th, 6ths, octave",
+      INTERVALS.map(x => x[1]).join() === "minor 3rd,major 3rd,perfect 4th,perfect 5th,minor 6th,major 6th,octave");
+    check("all five tunes read cleanly", TUNES.every(T => parseTune(T.notes).length > 20));
+    check("Amazing Grace starts D G B G B A", parseTune(TUNES[0].notes).slice(0, 6).map(n => pc(n.m)).join(" ") === "D G B G B A");
+    check("Ode to Joy starts E E F G G F E D", parseTune(TUNES[4].notes).slice(0, 8).map(n => pc(n.m)).join(" ") === "E E F G G F E D");
+    check("harmony stays in key: in G, a 3rd below B is G, below D is B, above F♯ is A; a 6th below B is D",
+      pc(diatonic(71, -2, 67)) === "G" && diatonic(62, -2, 67) === 59 && diatonic(66, 2, 67) === 69 && diatonic(71, -5, 67) === 62);
+    toggleSing(); setDrill("tune");
+    check("Tunes tab: Amazing Grace, you sing a 3rd below, lane drawn", els.tabTune.classList.contains("on") && !els.tabInt.classList.contains("on") &&
+      els.prompt.innerHTML === "Amazing Grace" && els.psub.innerHTML.includes("3rd below") && els.lane.innerHTML.includes('class="nb'));
+    check("the harmony line is a 3rd under the melody, moved into your voice's range",
+      tune.sung.every((n, i) => { const d = tune.other[i].m - n.m; return d === 3 || d === 4; }) && tune.sung.every(n => n.m >= VOICE_RANGE[singCfg.voice][0] - 1 && n.m <= VOICE_RANGE[singCfg.voice][1] + 1));
+    for (const v of Object.keys(VOICE_RANGE)) for (const T of TUNES) for (const p of Object.keys(PARTS)) {
+      singCfg.voice = v; singCfg.tune = T.id; singCfg.part = p; loadTune();
+      if (!tune.sung.every(n => n.m >= VOICE_RANGE[v][0] - 3 && n.m <= VOICE_RANGE[v][1] + 3)) console.log("range", v, T.id, p, Math.min(...tune.sung.map(n=>n.m)), Math.max(...tune.sung.map(n=>n.m)));
+    }
+    singCfg.voice = "alto"; singCfg.tune = "amazing"; singCfg.part = "below3"; loadTune();
+    check("alto Amazing Grace lands in F, so B-flat is spelled B♭ not A♯", tune.flat && els.lane.innerHTML.indexOf("A<tspan") === -1 || !tune.sung.some(n => n.m % 12 === 10));
+    const starts = log.filter(e => e[0] === "start").length;
+    startTune();
+    check("▶ sing schedules your first note, the melody, and your part softly", log.filter(e => e[0] === "start").length - starts === 1 + 2 * tune.sung.length && els.againBtn.innerHTML === "■ stop");
+    tuneStep(-1.2, null); check("count-in shows your first note", els.sstatus.innerHTML.startsWith("your first note"));
+    const at = st => tune.sung.find(n => st >= n.t && st < n.t + n.d);
+    for (let st = 0; st < tune.end + 0.5; st += 0.05) { const n = at(st); tuneStep(st, n ? midiF(n.m) * Math.pow(2, 12 / 1200) : null); }
+    check("singing every note (12 cents sharp) scores 100%", tune.done && tune.hit === tune.sung.length && els.sstatus.innerHTML.includes("100%"));
+    check("best score is remembered", singCfg.tuneBest["amazing:below3"] === 100);
+    startTune(); for (let st = 0; st < tune.end + 0.5; st += 0.05) tuneStep(st, null);
+    check("silence scores nothing", tune.done && tune.hit === 0 && els.sstatus.innerHTML.includes("try it slower"));
+    startTune(); for (let st = 0; st < tune.end + 0.5; st += 0.05) { const n = at(st); tuneStep(st, n ? midiF(n.m + 3) : null); }
+    check("singing the melody instead of the harmony doesn't count", tune.hit < tune.sung.length * 0.3);
+    startTune(); for (let st = 0; st < tune.end + 0.5; st += 0.05) { const n = at(st); tuneStep(st, n ? midiF(n.m - 12) : null); }
+    check("the harmony an octave low still counts", tune.hit === tune.sung.length);
+    startTune(); tuneStep(3, midiF(at(3).m) * Math.pow(2, -80 / 1200));
+    check("live feedback: flat — up a little", els.sstatus.innerHTML.startsWith("flat"));
+    singAgain(); check("■ stop stops it", tune.start === null && els.againBtn.innerHTML === "▶ sing");
+    setSing("part", "melody"); closePicker();
+    check("singing the melody: a harmony plays under you", els.psub.innerHTML.includes("you sing the melody") && tune.other.every((n, i) => tune.sung[i].m - n.m >= 3));
+    setSing("part", "below3");
+    skipExercise(); check("next › moves to the next tune", tune.T.id === "old100" && els.prompt.innerHTML === "Old Hundredth");
+    openSingSettings(); check("tune settings: tunes, parts, tempo, guide", els.plist.innerHTML.includes("Silent Night") && els.plist.innerHTML.includes("a 6th below") && els.plist.innerHTML.includes("slow") && !els.plist.innerHTML.includes("keep the drone"));
+    closePicker(); setDrill("int");
+    check("back to Intervals hides the lane", !els.singView.classList.contains("tunes") && ex && ex.kind === "int");
+    setMode("tone");
+  `);
   // ---- Standard edition: the same page with instruments locked ----
   localStorage.d.tuner_v1 = JSON.stringify({ inst: "banjo", tuning: 1 });
   const std = js.replace('const EDITION = "pro";', 'const EDITION = "standard";');
