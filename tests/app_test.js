@@ -99,6 +99,49 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     check("denied microphone shows a helpful message", !els.err.hidden && els.err.textContent.includes("Microphone"));
     stopAll(); check("stopAll (app paused) leaves listen mode", !listening && !playing);
   `);
+  // ---- instruments ----
+  peek(`
+    check("every instrument tuning is a real note between 25 Hz and 1400 Hz",
+      INSTRUMENTS.every(x => x.tunings.every(([, spec]) => spec.split(" ").every(n => { const p = parseNote(n); return p.f > 25 && p.f < 1400; }))));
+    check("16 instruments, from guitar to mountain dulcimer", INSTRUMENTS.length === 16);
+    instId = "guitar"; tuning = 0;
+    check("guitar standard: E2 82.41 · A2 110 · D3 146.83 · G3 196 · B3 246.94 · E4 329.63",
+      strings().map(t => t.f.toFixed(2)).join(" ") === "82.41 110.00 146.83 196.00 246.94 329.63");
+    check("strings numbered 6 → 1 across a guitar", num(0) === 6 && num(5) === 1);
+    instId = "longneck"; tuning = 0;
+    check("long-neck banjo open E: e4 B2 E3 G♯3 B3 (a minor third under open G)",
+      strings().map(t => t.name + t.oct).join(" ") === "E4 B2 E3 G♯3 B3" && Math.abs(strings()[1].f - 123.47) < 0.01);
+    instId = null;
+    openPicker();
+    check("picker opens on the instrument list with Chromatic ticked", document.getElementById("sheet").classList.contains("open") && els.plist.innerHTML.includes("Long-neck banjo") && els.plist.innerHTML.includes("Mountain dulcimer"));
+    pickInstrument("banjo");
+    check("choosing banjo shows its tunings", els.ptitle.innerHTML.startsWith("Five-string banjo") && els.plist.innerHTML.includes("Double C") && els.plist.innerHTML.includes("G modal"));
+    pickTuning("banjo", 1);
+    check("picking Double C closes the sheet and shows banjo · Double C", !document.getElementById("sheet").classList.contains("open") && els.instBtn.innerHTML.includes("Five-string banjo") && els.instBtn.innerHTML.includes("Double C") && document.body.classList.contains("inst"));
+    check("banjo strings drawn with the short 5th string", els.strings.innerHTML.includes('y1="178"') && (els.strings.innerHTML.match(/class="s /g) || []).length === 5);
+    selectString(0);
+    check("tapping the 5th string plays g4 at 392.00 Hz", playing && near(log.at(-1)[1], 392) && els.hz.textContent === "string 5 · 392.00 Hz");
+    selectString(1);
+    check("tapping the 4th string glides to C3 130.81 Hz", near(log.at(-1)[1], 130.8128) && els.hz.textContent === "string 4 · 130.81 Hz");
+    selectString(1);
+    check("tapping the same string again stops it", !playing);
+    check("instrument and tuning are remembered", JSON.parse(localStorage.d.tuner_v1).inst === "banjo" && JSON.parse(localStorage.d.tuner_v1).tuning === 1);
+    openPicker(); check("back button closes the picker first", handleBack() === true && !document.getElementById("sheet").classList.contains("open"));
+    pickTuning("guitar", 0);
+    listening = true; showPitch(null);
+    check("listening on guitar asks for string 6 first", els.status.innerHTML.includes("play string 6"));
+    showPitch(108, 1000);
+    check("108 Hz: string 5 (A2), flat — tighten", els.lhz.textContent.startsWith("string 5") && els.status.innerHTML === "flat — tighten" && els.lstrings.innerHTML.includes('class="on'));
+    showPitch(112, 1100); check("112 Hz: sharp — loosen", els.status.innerHTML === "sharp — loosen");
+    showPitch(110.2, 2000); showPitch(110.1, 2700);
+    check("held in tune → string 5 ticked, then asks for string 6", tuned.has(1) && els.status.innerHTML.includes("next, string 6") && els.lstrings.innerHTML.includes("done"));
+    lockString(5); showPitch(150, 3000);
+    check("tapping a string locks onto it (150 Hz read against high E is far flat)", els.lhz.textContent.startsWith("string 1") && els.status.innerHTML === "flat — tighten");
+    lockString(5); check("tap again to unlock", lock === -1);
+    check("low B on a five-string bass (30.87 Hz) is heard", (p => p && Math.abs(1200 * Math.log2(p.freq / 30.87)) < 2)(detectPitch(tone(30.87, [[1, 1]], 4096), SR, 25)));
+    listening = false;
+    pickInstrument(null); check("Chromatic brings back the circle and piano", !document.body.classList.contains("inst") && els.instBtn.innerHTML.includes("Chromatic"));
+  `);
   process.exit(failures ? 1 : 0);
 })();
 

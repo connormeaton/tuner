@@ -27,11 +27,11 @@
          background: radial-gradient(900px 600px at 20% -10%, #fffaf0 0%, rgba(255,250,240,0) 60%),
                      linear-gradient(180deg, var(--paper) 0%, var(--deep) 100%);
          font-family: "EB Garamond", "Noto Serif", Georgia, serif; font-size: 17px; }
-  button { font-family: inherit; }
-  header { flex: none; display: flex; align-items: center; gap: 12px; padding: 16px 20px 12px; border-bottom: 1px solid var(--rule); }
-  header h1 { flex: 1; font-family: "Cinzel Decorative", "EB Garamond", serif; font-size: 28px; font-weight: 400; letter-spacing: .06em; margin: 0; line-height: 1.2; }
+  button { font-family: inherit; color: inherit; }
+  header { flex: none; display: flex; align-items: center; gap: 12px; padding: 14px 20px 10px; border-bottom: 1px solid var(--rule); }
+  header h1 { flex: 1; font-family: "Cinzel Decorative", "EB Garamond", serif; font-size: 36px; font-weight: 400; letter-spacing: .06em; margin: 0; line-height: 1.15; }
 
-  /* the mode button: a round medallion with a microphone (or tuning fork) */
+  /* the mode button: a round medallion with a microphone */
   .mode { flex: none; background: none; border: none; padding: 0; }
   .mode .disc { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center;
                 background: var(--card); border: 1px solid var(--faint); box-shadow: 0 2px 10px var(--shadow); transition: all .2s; }
@@ -40,9 +40,19 @@
   body.listen .mode .disc { background: var(--accent); border-color: var(--accent); box-shadow: 0 3px 12px rgba(123,47,58,.3); }
   body.listen .mode svg { stroke: var(--card); }
 
-  main { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 480px; margin: 0 auto; padding: 8px 20px 10px; }
+  main { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 480px; margin: 0 auto; padding: 10px 20px 10px; }
   .view { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; }
   body.listen #toneView, body:not(.listen) #listenView { display: none; }
+  body.inst .chromOnly, body:not(.inst) .instOnly { display: none !important; }
+
+  /* instrument pill */
+  .instpill { flex: none; align-self: center; display: flex; align-items: center; gap: 6px; max-width: 100%;
+              background: var(--card); border: 1px solid var(--faint); border-radius: 999px; padding: 6px 16px 6px 18px;
+              font-size: 17px; box-shadow: 0 2px 8px var(--shadow); margin-bottom: 4px; white-space: nowrap; }
+  .instpill b { font-weight: 500; }
+  .instpill i { color: var(--accent); overflow: hidden; text-overflow: ellipsis; }
+  .instpill .caret { color: var(--accent); font-size: 13px; margin-left: 2px; }
+  .instpill:active { transform: scale(.97); }
 
   .readout { flex: none; text-align: center; }
   .readout .note { font-size: clamp(38px, 7vh, 58px); font-weight: 500; line-height: 1.05; }
@@ -69,6 +79,22 @@
   .wheel.playing .pulse { animation: pulse 1.6s ease-out infinite; }
   @keyframes pulse { 0% { r: 58px; opacity: .7; } 100% { r: 68px; opacity: 0; } }
 
+  /* instrument strings: tap a peg or string to hear it */
+  .strings .nut { stroke: var(--soft); stroke-width: 5; stroke-linecap: round; }
+  .strings .bridge { stroke: var(--faint); stroke-width: 3; stroke-linecap: round; }
+  .strings .s line.str { stroke: var(--tan); stroke-linecap: round; }
+  .strings .s .hit { fill: transparent; }
+  .strings .s circle { fill: var(--card); stroke: var(--faint); stroke-width: 1.5; }
+  .strings .s text { text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .strings .s .pn { font-size: 17px; fill: var(--ink); }
+  .strings .s .num { font-size: 13px; fill: var(--faint); font-style: italic; }
+  .strings .s.on circle { fill: var(--accent); stroke: var(--accent); }
+  .strings .s.on .pn { fill: var(--card); }
+  .strings .s.on line.str { stroke: var(--accent); }
+  .strings.playing .s.on line.str { animation: wob .07s linear infinite alternate; }
+  .strings.playing .s.on circle { fill: var(--green); stroke: var(--green); }
+  @keyframes wob { from { transform: translateX(-1.2px); } to { transform: translateX(1.2px); } }
+
   .octave { flex: none; display: flex; align-items: center; justify-content: center; gap: 18px; margin: 2px 0 8px; }
   .octave button { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--faint); background: var(--card);
                    color: var(--accent); font-size: 22px; line-height: 1; box-shadow: 0 2px 8px var(--shadow); }
@@ -82,6 +108,7 @@
   .piano .key.on rect { fill: var(--accent); }
   .piano text { font-size: 14px; fill: var(--faint); text-anchor: middle; pointer-events: none; font-style: italic; }
   .piano .key.on text { fill: var(--card); }
+  .tip { flex: none; text-align: center; color: var(--faint); font-style: italic; font-size: 15px; margin: 2px 0 4px; }
 
   /* Listen mode */
   .gauge .tick { stroke: var(--faint); stroke-width: 1.5; stroke-linecap: round; }
@@ -99,6 +126,43 @@
   .status.off { color: var(--accent); }
   .help { flex: none; text-align: center; color: var(--faint); font-style: italic; font-size: 14px; margin: 0 0 6px; }
   .err { color: var(--accent); font-style: italic; font-size: 15px; text-align: center; margin: 0 10px 8px; }
+  /* row of strings while listening: which one you're on, which are done */
+  .lstrings { flex: none; display: flex; justify-content: center; gap: 8px; margin: 0 0 10px; flex-wrap: nowrap; }
+  .lstrings button { position: relative; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--faint); background: var(--card);
+                     font-size: 17px; padding: 0; box-shadow: 0 2px 6px var(--shadow); }
+  .lstrings button.done { border-color: var(--green); color: var(--green); }
+  .lstrings button.done::after { content: "✓"; position: absolute; top: -6px; right: -4px; font-size: 13px; color: var(--card); background: var(--green);
+                                 width: 18px; height: 18px; border-radius: 50%; line-height: 18px; }
+  .lstrings button.on { background: var(--accent); border-color: var(--accent); color: var(--card); }
+  .lstrings button.lock { box-shadow: 0 0 0 3px var(--card), 0 0 0 4.5px var(--accent); }
+  @media (max-height: 640px) { .help, .tip { display: none; } .lstrings button { width: 40px; height: 40px; } }
+
+  /* instrument picker: a sheet that rises from the bottom */
+  .sheet { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  .sheet .backdrop { position: absolute; inset: 0; background: rgba(43,34,28,.35); opacity: 0; transition: opacity .25s; }
+  .sheet .panel { position: absolute; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; max-height: 82%;
+                  display: flex; flex-direction: column; background: var(--paper); border-radius: 22px 22px 0 0;
+                  box-shadow: 0 -6px 30px rgba(60,40,20,.18); transform: translateY(105%); transition: transform .3s cubic-bezier(.2,.8,.2,1);
+                  padding-bottom: env(safe-area-inset-bottom); }
+  .sheet.open { pointer-events: auto; }
+  .sheet.open .backdrop { opacity: 1; }
+  .sheet.open .panel { transform: none; }
+  .grab { width: 44px; height: 5px; border-radius: 3px; background: var(--rule); margin: 10px auto 4px; flex: none; }
+  .ptitle { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 20px 10px; border-bottom: 1px solid var(--rule); }
+  .ptitle span { flex: 1; font-size: 23px; font-weight: 500; }
+  .ptitle span i { display: block; font-size: 15px; color: var(--soft); font-weight: 400; }
+  .ptitle button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--faint); background: var(--card); color: var(--accent); font-size: 20px; line-height: 1; padding: 0; }
+  .plist { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 14px 16px; }
+  .grp { font-size: 14px; font-style: italic; color: var(--accent); letter-spacing: .08em; text-transform: lowercase; margin: 14px 8px 4px; }
+  .row { display: flex; align-items: center; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--rule);
+         border-radius: 14px; padding: 10px 14px; margin: 6px 0; gap: 10px; }
+  .row .rt { flex: 1; min-width: 0; }
+  .row .rn { display: block; font-size: 19px; }
+  .row .rs { display: block; font-size: 15px; font-style: italic; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .chev { color: var(--faint); font-size: 20px; }
+  .row.on { border-color: var(--accent); }
+  .row.on .chev { color: var(--accent); }
+  .row:active { background: var(--deep); }
 </style>
 </head>
 <body>
@@ -106,31 +170,45 @@
   <h1>Tonus</h1>
   <button class="mode" id="modeBtn" onclick="toggleListen()" aria-label="listen with the microphone">
     <span class="disc">
-      <svg id="micIcon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></svg>
+      <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></svg>
     </span>
   </button>
 </header>
 
 <main>
+  <button class="instpill" id="instBtn" onclick="openPicker()" aria-label="choose instrument"></button>
+
   <section class="view" id="toneView">
     <div class="readout"><div class="note" id="note"></div><div class="hz" id="hz"></div></div>
-    <div class="fill"><svg class="wheel" id="wheel" viewBox="0 0 300 300"></svg></div>
-    <div class="octave">
+    <div class="fill chromOnly"><svg class="wheel" id="wheel" viewBox="0 0 300 300"></svg></div>
+    <div class="octave chromOnly">
       <button id="down" onclick="setOctave(octave - 1)" aria-label="octave down">‹</button>
       <span><i>octave</i> <b id="oct"></b></span>
       <button id="up" onclick="setOctave(octave + 1)" aria-label="octave up">›</button>
     </div>
-    <svg class="piano" id="piano" viewBox="0 0 352 152"></svg>
+    <svg class="piano chromOnly" id="piano" viewBox="0 0 352 152"></svg>
+    <div class="fill instOnly"><svg class="strings" id="strings" viewBox="0 0 300 300"></svg></div>
+    <div class="tip instOnly">tap a string to hear it · tap again to stop</div>
   </section>
 
   <section class="view" id="listenView">
     <div class="readout"><div class="note" id="lnote">–</div><div class="hz" id="lhz">&nbsp;</div></div>
     <div class="fill"><svg class="gauge idle" id="gauge" viewBox="0 0 300 190"></svg></div>
     <div class="status" id="status">play a note</div>
+    <div class="lstrings instOnly" id="lstrings"></div>
     <div class="err" id="err" hidden></div>
-    <div class="help">one note at a time · close to the phone</div>
+    <div class="help" id="help">one note at a time · close to the phone</div>
   </section>
 </main>
+
+<div class="sheet" id="sheet">
+  <div class="backdrop" onclick="closePicker()"></div>
+  <div class="panel">
+    <div class="grab"></div>
+    <div class="ptitle"><button id="pback" onclick="showInstruments()" aria-label="all instruments">‹</button><span id="ptitle"></span><button onclick="closePicker()" aria-label="close">×</button></div>
+    <div class="plist" id="plist"></div>
+  </div>
+</div>
 
 <script>
 // ---------- notes: equal temperament from A4 = 440 Hz, f = 440 × 2^((midi − 69) / 12) ----------
@@ -149,12 +227,73 @@ function nearest(f) {
   const m = 69 + 12 * Math.log2(f / A4), r = Math.round(m);
   return { note: ((r % 12) + 12) % 12, octave: Math.floor(r / 12) - 1, cents: (m - r) * 100, target: A4 * Math.pow(2, (r - 69) / 12) };
 }
+// "F#3" → { name: "F♯", oct: 3, f: 185.00 }
+function parseNote(s) {
+  const m = /^([A-G])([#b]?)(\d)$/.exec(s);
+  const midi = 12 * (+m[3] + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
+  return { name: m[1] + (m[2] === "#" ? "♯" : m[2] === "b" ? "♭" : ""), oct: +m[3], f: A4 * Math.pow(2, (midi - 69) / 12) };
+}
+
+// ---------- instruments: strings listed as they sit across the instrument, bass side first ----------
+const INSTRUMENTS = [
+  { id: "guitar", group: "guitars", name: "Guitar", tunings: [
+    ["Standard", "E2 A2 D3 G3 B3 E4"], ["Drop D", "D2 A2 D3 G3 B3 E4"], ["Double drop D", "D2 A2 D3 G3 B3 D4"],
+    ["DADGAD", "D2 A2 D3 G3 A3 D4"], ["Open G", "D2 G2 D3 G3 B3 D4"], ["Open D", "D2 A2 D3 F#3 A3 D4"],
+    ["Open E", "E2 B2 E3 G#3 B3 E4"], ["Open C", "C2 G2 C3 G3 C4 E4"], ["Half step down", "Eb2 Ab2 Db3 Gb3 Bb3 Eb4"],
+    ["Whole step down", "D2 G2 C3 F3 A3 D4"], ["Drop C", "C2 G2 C3 F3 A3 D4"], ["Nashville (high strung)", "E3 A3 D4 G4 B3 E4"]] },
+  { id: "bass", group: "guitars", name: "Bass guitar", tunings: [
+    ["Standard", "E1 A1 D2 G2"], ["Drop D", "D1 A1 D2 G2"], ["Half step down", "Eb1 Ab1 Db2 Gb2"],
+    ["Whole step down", "D1 G1 C2 F2"], ["Five-string", "B0 E1 A1 D2 G2"]] },
+  { id: "uke", group: "guitars", name: "Ukulele", tunings: [
+    ["Standard (high G)", "G4 C4 E4 A4"], ["Low G", "G3 C4 E4 A4"], ["D tuning", "A4 D4 F#4 B4"], ["Baritone", "D3 G3 B3 E4"]] },
+  { id: "dobro", group: "guitars", name: "Dobro / resonator", tunings: [
+    ["Open G (high bass)", "G2 B2 D3 G3 B3 D4"], ["Open D", "D2 A2 D3 F#3 A3 D4"]] },
+
+  { id: "banjo", group: "banjos", name: "Five-string banjo", short: true, tunings: [
+    ["Open G (standard)", "G4 D3 G3 B3 D4"], ["Double C", "G4 C3 G3 C4 D4"], ["G modal (sawmill)", "G4 D3 G3 C4 D4"],
+    ["C tuning (drop C)", "G4 C3 G3 B3 D4"], ["Open C", "G4 C3 G3 C4 E4"], ["Open D", "F#4 D3 F#3 A3 D4"],
+    ["Double D", "A4 D3 A3 D4 E4"], ["Open A", "A4 E3 A3 C#4 E4"], ["G minor", "G4 D3 G3 Bb3 D4"]] },
+  { id: "longneck", group: "banjos", name: "Long-neck banjo", short: true, note: "Seeger style · three extra frets", tunings: [
+    ["Open E (standard)", "E4 B2 E3 G#3 B3"], ["E modal (sawmill)", "E4 B2 E3 A3 B3"], ["Double A", "E4 A2 E3 A3 B3"],
+    ["Open B", "D#4 B2 D#3 F#3 B3"], ["Open G (capo 3rd fret)", "G4 D3 G3 B3 D4"]] },
+  { id: "tenor", group: "banjos", name: "Tenor banjo", tunings: [
+    ["Standard", "C3 G3 D4 A4"], ["Irish", "G2 D3 A3 E4"], ["Chicago", "D3 G3 B3 E4"]] },
+  { id: "plectrum", group: "banjos", name: "Plectrum banjo", tunings: [
+    ["Standard", "C3 G3 B3 D4"], ["Chicago", "D3 G3 B3 E4"]] },
+
+  { id: "mandolin", group: "mandolins & bouzouki", name: "Mandolin", tunings: [
+    ["Standard", "G3 D4 A4 E5"], ["Cross A (AEAE)", "A3 E4 A4 E5"], ["Cross G (GDGD)", "G3 D4 G4 D5"]] },
+  { id: "mandola", group: "mandolins & bouzouki", name: "Mandola", tunings: [["Standard", "C3 G3 D4 A4"]] },
+  { id: "bouzouki", group: "mandolins & bouzouki", name: "Irish bouzouki", tunings: [
+    ["GDAD", "G2 D3 A3 D4"], ["ADAD", "A2 D3 A3 D4"], ["GDAE", "G2 D3 A3 E4"]] },
+
+  { id: "violin", group: "bowed strings", name: "Violin / fiddle", tunings: [
+    ["Standard", "G3 D4 A4 E5"], ["Cross A (AEAE)", "A3 E4 A4 E5"], ["Calico (AEAC♯)", "A3 E4 A4 C#5"],
+    ["Sawmill (GDGD)", "G3 D4 G4 D5"], ["High bass (ADAE)", "A3 D4 A4 E5"], ["Dead man's (DDAD)", "D3 D4 A4 D5"]] },
+  { id: "viola", group: "bowed strings", name: "Viola", tunings: [["Standard", "C3 G3 D4 A4"]] },
+  { id: "cello", group: "bowed strings", name: "Cello", tunings: [["Standard", "C2 G2 D3 A3"]] },
+  { id: "dbass", group: "bowed strings", name: "Double bass", tunings: [
+    ["Orchestral", "E1 A1 D2 G2"], ["Solo", "F#1 B1 E2 A2"], ["Five-string", "B0 E1 A1 D2 G2"]] },
+
+  { id: "dulcimer", group: "folk", name: "Mountain dulcimer", tunings: [
+    ["DAd · Mixolydian", "D3 A3 D4"], ["DAA · Ionian", "D3 A3 A3"], ["DAG · Dorian", "D3 A3 G3"], ["DAC · Aeolian", "D3 A3 C4"]] },
+];
+const byId = id => INSTRUMENTS.find(x => x.id === id) || null;
+const letters = spec => spec.split(" ").map(s => s.replace(/\d/, "").replace("#", "♯").replace(/(.)b/, "$1♭")).join(" ");
 
 const saved = JSON.parse(localStorage.getItem(KEY) || "null") || {};
 let note = Number.isInteger(saved.note) ? saved.note : 9;     // A
 let octave = Number.isInteger(saved.octave) ? saved.octave : 4;
+let instId = byId(saved.inst) ? saved.inst : null;           // null = chromatic
+let tuning = Number.isInteger(saved.tuning) ? saved.tuning : 0;
+let str = Number.isInteger(saved.str) ? saved.str : 0;        // selected string (tone mode)
 let playing = false, listening = false;
-function save() { localStorage.setItem(KEY, JSON.stringify({ note, octave })); }
+let lock = -1, target = -1, tuned = new Set(), inTuneSince = 0;  // listen-mode string guidance
+const inst = () => instId && byId(instId);
+const tun = () => inst().tunings[Math.min(tuning, inst().tunings.length - 1)];
+const strings = () => tun()[1].split(" ").map(parseNote);
+const num = i => strings().length - i;                       // string number: highest-pitched side is 1
+function save() { localStorage.setItem(KEY, JSON.stringify({ note, octave, inst: instId, tuning, str })); }
 
 // ---------- sound: a pure sine tone, faded in/out to avoid clicks ----------
 let ctx = null, osc = null, gain = null;
@@ -164,9 +303,10 @@ function audio() {
   return ctx;
 }
 function session(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} }  // iPhone audio mode
+function toneFreq() { return inst() ? strings()[str].f : freq(note, octave); }
 function startTone() {
   session("playback");   // iPhone: play even in silent mode
-  const c = audio(), f = freq(note, octave), t = c.currentTime;
+  const c = audio(), f = toneFreq(), t = c.currentTime;
   if (osc) { osc.frequency.setTargetAtTime(f, t, 0.012); }
   else {
     osc = c.createOscillator(); gain = c.createGain();
@@ -190,6 +330,50 @@ function setOctave(o) {
   octave = Math.min(MAX_OCT, Math.max(MIN_OCT, o)); save();
   if (playing) startTone(); else render();
 }
+function selectString(i) {
+  if (playing && str === i) { stopTone(); return; }
+  str = i; save(); startTone();
+}
+
+// ---------- instrument picker ----------
+function openPicker() {
+  if (inst()) showTunings(instId); else showInstruments();
+  document.getElementById("sheet").classList.add("open");
+}
+function closePicker() { document.getElementById("sheet").classList.remove("open"); }
+const pickerOpen = () => document.getElementById("sheet").classList.contains("open");
+function showInstruments() {
+  document.getElementById("ptitle").innerHTML = "Instrument";
+  document.getElementById("pback").style.visibility = "hidden";
+  let s = `<button class="row ${instId ? "" : "on"}" onclick="pickInstrument(null)"><span class="rt"><span class="rn">Chromatic</span>
+    <span class="rs">any note · circle &amp; piano</span></span><span class="chev">${instId ? "" : "✓"}</span></button>`;
+  let g = "";
+  for (const x of INSTRUMENTS) {
+    if (x.group !== g) { g = x.group; s += `<div class="grp">${g}</div>`; }
+    const std = x.tunings[0][1];
+    s += `<button class="row ${x.id === instId ? "on" : ""}" onclick="pickInstrument('${x.id}')"><span class="rt"><span class="rn">${x.name}</span>
+      <span class="rs">${std.split(" ").length} strings · ${acc(letters(std))}</span></span><span class="chev">›</span></button>`;
+  }
+  document.getElementById("plist").innerHTML = s;
+}
+function showTunings(id) {
+  const x = byId(id);
+  document.getElementById("ptitle").innerHTML = `${x.name}<i>${x.note || "choose a tuning"}</i>`;
+  document.getElementById("pback").style.visibility = "visible";
+  document.getElementById("plist").innerHTML = x.tunings.map(([n, spec], k) => {
+    const on = id === instId && k === tuning;
+    return `<button class="row ${on ? "on" : ""}" onclick="pickTuning('${id}', ${k})"><span class="rt"><span class="rn">${acc(n)}</span>
+      <span class="rs">${acc(letters(spec))}</span></span><span class="chev">${on ? "✓" : ""}</span></button>`;
+  }).join("");
+}
+function pickInstrument(id) {
+  if (id === null) { stopTone(); instId = null; resetGuide(); save(); closePicker(); render(); return; }
+  showTunings(id);
+}
+function pickTuning(id, k) {
+  stopTone(); instId = id; tuning = k; str = 0; resetGuide(); save(); closePicker(); render();
+}
+function resetGuide() { lock = -1; target = -1; tuned = new Set(); inTuneSince = 0; }
 
 // ---------- pitch detection (YIN): find the repeating period in a slice of microphone audio ----------
 function detectPitch(buf, sampleRate, minF = 50, maxF = 1500) {
@@ -220,6 +404,8 @@ function detectPitch(buf, sampleRate, minF = 50, maxF = 1500) {
   const better = den ? tau + (s0 - s2) / (2 * den) : tau;
   return { freq: sampleRate / better, clarity: 1 - s1, rms };
 }
+// lowest pitch worth listening for: a bit under the lowest string (bass B0 ≈ 31 Hz), else 50 Hz
+function minListenF() { return inst() ? Math.max(25, Math.min(...strings().map(s => s.f)) * 0.7) : 50; }
 
 // ---------- listening ----------
 let stream = null, analyser = null, micSrc = null, frame = null, buf = null, recent = [], quietSince = 0;
@@ -254,46 +440,84 @@ function stopListen() {
 function loop() {
   if (!analyser) return;
   analyser.getFloatTimeDomainData(buf);
-  const p = detectPitch(buf, ctx.sampleRate);
+  const p = detectPitch(buf, ctx.sampleRate, minListenF());
   const now = performance.now();
   if (p) {
     recent.push(p.freq); if (recent.length > 5) recent.shift();
     const sorted = [...recent].sort((a, b) => a - b);
-    showPitch(sorted[Math.floor(sorted.length / 2)]);              // median of the last few readings: steadier needle
+    showPitch(sorted[Math.floor(sorted.length / 2)], now);       // median of the last few readings: steadier needle
     quietSince = now;
   } else if (now - quietSince > 700) { recent = []; showPitch(null); }
   frame = requestAnimationFrame(loop);
 }
-function showPitch(f) {
+// which string is being played: the locked one, or whichever is closest in pitch
+function closestString(f) {
+  if (lock >= 0) return lock;
+  const ss = strings(); let best = 0;
+  ss.forEach((s, i) => { if (Math.abs(Math.log2(f / s.f)) < Math.abs(Math.log2(f / ss[best].f))) best = i; });
+  return best;
+}
+const nextUntuned = () => strings().findIndex((_, i) => !tuned.has(i));
+function showPitch(f, now = performance.now()) {
   const g = document.getElementById("gauge"), st = document.getElementById("status");
+  const I = inst();
   if (!f) {
     document.getElementById("lnote").textContent = "–";
     document.getElementById("lhz").innerHTML = "&nbsp;";
     g.classList.add("idle"); g.classList.remove("intune");
-    setNeedle(0); st.textContent = listening ? "play a note" : ""; st.className = "status"; return;
+    setNeedle(0); st.className = "status"; inTuneSince = 0;
+    if (!listening) st.textContent = "";
+    else if (!I) st.textContent = "play a note";
+    else {
+      const n = lock >= 0 ? lock : nextUntuned(), ss = strings();
+      st.innerHTML = n < 0 ? "every string in tune" : `play string ${num(n)} · ${acc(ss[n].name)}`;
+      if (n < 0) st.className = "status intune";
+      target = lock >= 0 ? lock : -1;
+    }
+    drawListenStrings(); return;
   }
-  const n = nearest(f), c = n.cents, inTune = Math.abs(c) <= 5;
-  document.getElementById("lnote").innerHTML = `${acc(NAMES[n.note])}<sub>${n.octave}</sub>`;
-  document.getElementById("lhz").textContent = `${f.toFixed(1)} Hz · ${c >= 0 ? "+" : "−"}${Math.abs(c).toFixed(0)} cents`;
+  let name, oct, c, label = "";
+  if (I) {
+    const t = closestString(f), s = strings()[t];
+    if (t !== target) inTuneSince = 0;
+    target = t; name = s.name; oct = s.oct; c = 1200 * Math.log2(f / s.f); label = `string ${num(t)} · `;
+  } else {
+    const n = nearest(f); name = NAMES[n.note]; oct = n.octave; c = n.cents;
+  }
+  const inTune = Math.abs(c) <= 5;
+  document.getElementById("lnote").innerHTML = `${acc(name)}<sub>${oct}</sub>`;
+  document.getElementById("lhz").textContent = `${label}${f.toFixed(1)} Hz · ${c >= 0 ? "+" : "−"}${Math.abs(c).toFixed(0)} cents`;
   g.classList.remove("idle"); g.classList.toggle("intune", inTune);
   setNeedle(c);
-  st.textContent = inTune ? "in tune" : c < 0 ? "flat — tune up" : "sharp — tune down";
+  if (I) {
+    if (inTune) { if (!inTuneSince) inTuneSince = now; if (now - inTuneSince > 500) tuned.add(target); }
+    else inTuneSince = 0;
+    const n = nextUntuned();
+    st.innerHTML = !inTune ? (c < 0 ? "flat — tighten" : "sharp — loosen")
+      : n < 0 ? "every string in tune" : tuned.has(target) ? `in tune — next, string ${num(n)}` : "in tune — hold it…";
+    drawListenStrings();
+  } else {
+    st.textContent = inTune ? "in tune" : c < 0 ? "flat — tune up" : "sharp — tune down";
+  }
   st.className = "status " + (inTune ? "intune" : "off");
 }
 function setNeedle(cents) {
   const a = Math.max(-50, Math.min(50, cents)) * 1.3;               // ±50 cents → ±65°
   document.getElementById("needle").style.transform = `rotate(${a}deg)`;
 }
+function lockString(i) { lock = lock === i ? -1 : i; target = lock; showPitch(null); }
 function toggleListen() {
   listening = !listening;
   document.body.classList.toggle("listen", listening);
   document.getElementById("modeBtn").setAttribute("aria-label", listening ? "back to tones" : "listen with the microphone");
   listening ? startListen() : (stopListen(), session("playback"));
+  if (listening) showPitch(null);
   render();
 }
 function stopAll() { stopTone(); if (listening) toggleListen(); }
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopAll(); });
 function handleBack() {
+  if (pickerOpen()) { closePicker(); return true; }
   if (listening) { toggleListen(); return true; }
   if (playing) { stopTone(); return true; }
   return false;
@@ -329,6 +553,29 @@ function drawPiano() {
   });
   document.getElementById("piano").innerHTML = s;
 }
+// strings seen from the front: pegs at the top, thicker strings for lower notes; a banjo's short 5th string starts part-way down
+function drawStrings() {
+  const I = inst(), ss = strings(), n = ss.length, gap = Math.min(52, 260 / n), x0 = 150 - gap * (n - 1) / 2;
+  const lo = Math.min(...ss.map(s => s.f));
+  let s = `<line class="nut" x1="${x0 - 22}" y1="86" x2="${x0 + gap * (n - 1) + 22}" y2="86"/><line class="bridge" x1="${x0 - 14}" y1="286" x2="${x0 + gap * (n - 1) + 14}" y2="286"/>`;
+  ss.forEach((t, i) => {
+    const x = x0 + gap * i, short = I.short && i === 0, top = short ? 178 : 86, py = short ? 136 : 32;
+    const w = (1 + 2.6 * Math.max(0, 1 - Math.log2(t.f / lo) / 3)).toFixed(2), r = Math.min(21, gap / 2 - 2);
+    s += `<g class="s ${i === str ? "on" : ""}" onclick="selectString(${i})">
+      <rect class="hit" x="${x - gap / 2}" y="10" width="${gap}" height="285"/>
+      <line class="str" x1="${x}" y1="${top}" x2="${x}" y2="286" stroke-width="${w}"/>
+      <circle cx="${x}" cy="${py}" r="${r}"/><text class="pn" x="${x}" y="${py}">${accSvg(t.name)}</text>
+      <text class="num" x="${x}" y="${py + r + 13}">${num(i)}</text></g>`;
+  });
+  const el = document.getElementById("strings");
+  el.innerHTML = s; el.classList.toggle("playing", playing);
+}
+function drawListenStrings() {
+  if (!inst()) return;
+  document.getElementById("lstrings").innerHTML = strings().map((t, i) =>
+    `<button class="${i === target ? "on" : ""} ${tuned.has(i) ? "done" : ""} ${i === lock ? "lock" : ""}" onclick="lockString(${i})"
+      aria-label="string ${num(i)}">${acc(t.name)}</button>`).join("");
+}
 function drawGauge() {
   // semicircle dial: −50 cents (flat, left) … 0 … +50 cents (sharp, right); pivot at (150,160)
   const cx = 150, cy = 160, R = 130;
@@ -348,10 +595,25 @@ function drawGauge() {
 }
 
 function render() {
-  const f = freq(note, octave);
-  document.getElementById("note").innerHTML =
-    `${acc(NAMES[note])}<sub>${octave}</sub>${FLATS[note] ? `<span class="alt">/ ${acc(FLATS[note])}${octave}</span>` : ""}`;
-  document.getElementById("hz").textContent = `${f.toFixed(2)} Hz`;
+  const I = inst();
+  document.body.classList.toggle("inst", !!I);
+  document.getElementById("instBtn").innerHTML = I
+    ? `<b>${I.name}</b><i>· ${acc(tun()[0])}</i><span class="caret">▼</span>`
+    : `<b>Chromatic</b><i>· any note</i><span class="caret">▼</span>`;
+  if (I) {
+    if (str >= strings().length) str = 0;
+    const t = strings()[str];
+    document.getElementById("note").innerHTML = `${acc(t.name)}<sub>${t.oct}</sub>`;
+    document.getElementById("hz").textContent = `string ${num(str)} · ${t.f.toFixed(2)} Hz`;
+    drawStrings();
+    document.getElementById("help").textContent = "tap a string below to tune just that one";
+  } else {
+    const f = freq(note, octave);
+    document.getElementById("note").innerHTML =
+      `${acc(NAMES[note])}<sub>${octave}</sub>${FLATS[note] ? `<span class="alt">/ ${acc(FLATS[note])}${octave}</span>` : ""}`;
+    document.getElementById("hz").textContent = `${f.toFixed(2)} Hz`;
+    document.getElementById("help").textContent = "one note at a time · close to the phone";
+  }
   document.getElementById("oct").textContent = octave;
   document.getElementById("down").disabled = octave <= MIN_OCT;
   document.getElementById("up").disabled = octave >= MAX_OCT;
