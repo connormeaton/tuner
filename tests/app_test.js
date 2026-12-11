@@ -161,6 +161,18 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     stopTone();
     pickInstrument(null); check("Chromatic brings back the circle and piano", !document.body.classList.contains("inst") && els.instBtn.innerHTML.includes("Chromatic"));
   `);
+  // ---- Standard edition: the same page with instruments locked ----
+  localStorage.d.tuner_v1 = JSON.stringify({ inst: "banjo", tuning: 1 });
+  const std = js.replace('const EDITION = "pro";', 'const EDITION = "standard";');
+  check("the page has the edition switch the Standard build swaps", std !== js);
+  (function () { eval(std + `
+    check("Standard ignores a saved Pro instrument and starts chromatic", instId === null && !document.body.classList.contains("inst"));
+    openPicker();
+    check("Standard shows instruments locked with a Pro tag", els.plist.innerHTML.includes("Tonus Pro") && els.plist.innerHTML.includes('class="tag">pro') && els.plist.innerHTML.includes("locked"));
+    pickInstrument("guitar"); pickTuning("guitar", 0);
+    check("tapping a locked instrument does nothing", instId === null && !els.ptitle.innerHTML.startsWith("Guitar"));
+    selectNote(0); check("Standard still plays chromatic tones", playing && near(sounding, 261.6256)); stopTone();
+  `); })();
   process.exit(failures ? 1 : 0);
 })();
 

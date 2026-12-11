@@ -163,6 +163,11 @@
   .row.on { border-color: var(--accent); }
   .row.on .chev { color: var(--accent); }
   .row:active { background: var(--deep); }
+  /* Standard edition: instruments shown but locked */
+  .row.locked .rn, .row.locked .rs { opacity: .5; }
+  .tag { font-size: 13px; font-style: italic; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0 9px; line-height: 1.5; }
+  .pronote { text-align: center; font-style: italic; color: var(--soft); font-size: 16px; margin: 12px 10px 2px; }
+  .pronote b { font-family: "Cinzel Decorative", serif; font-weight: 400; color: var(--ink); font-style: normal; letter-spacing: .04em; }
 </style>
 </head>
 <body>
@@ -217,6 +222,8 @@ const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A�
 const FLATS = ["", "D♭", "", "E♭", "", "", "G♭", "", "A♭", "", "B♭", ""];
 const MIN_OCT = 1, MAX_OCT = 7;
 const KEY = "tuner_v1";
+const EDITION = "pro";            // "pro" or "standard" — app/build.sh swaps this for the Standard build
+const PRO = EDITION === "pro";    // Pro adds instruments, alternate tunings and string-by-string tuning
 // Sharps/flats drawn smaller and raised (the serif font has no ♯/♭ of its own)
 const acc = t => t.replace(/([♯♭])/g, '<span class="acc">$1</span>');
 const accSvg = t => t.replace(/([♯♭])/g, '<tspan font-size="0.7em" dy="-0.35em">$1</tspan>');
@@ -284,7 +291,7 @@ const letters = spec => spec.split(" ").map(s => s.replace(/\d/, "").replace("#"
 const saved = JSON.parse(localStorage.getItem(KEY) || "null") || {};
 let note = Number.isInteger(saved.note) ? saved.note : 9;     // A
 let octave = Number.isInteger(saved.octave) ? saved.octave : 4;
-let instId = byId(saved.inst) ? saved.inst : null;           // null = chromatic
+let instId = PRO && byId(saved.inst) ? saved.inst : null;           // null = chromatic
 let tuning = Number.isInteger(saved.tuning) ? saved.tuning : 0;
 let str = Number.isInteger(saved.str) ? saved.str : 0;        // selected string (tone mode)
 let playing = false, listening = false;
@@ -443,12 +450,13 @@ function showInstruments() {
   document.getElementById("pback").style.visibility = "hidden";
   let s = `<button class="row ${instId ? "" : "on"}" onclick="pickInstrument(null)"><span class="rt"><span class="rn">Chromatic</span>
     <span class="rs">any note · circle &amp; piano</span></span><span class="chev">${instId ? "" : "✓"}</span></button>`;
+  if (!PRO) s += `<div class="pronote">Instruments, alternate tunings and string-by-string guidance come with <b>Tonus Pro</b>.</div>`;
   let g = "";
   for (const x of INSTRUMENTS) {
     if (x.group !== g) { g = x.group; s += `<div class="grp">${g}</div>`; }
     const std = x.tunings[0][1];
-    s += `<button class="row ${x.id === instId ? "on" : ""}" onclick="pickInstrument('${x.id}')"><span class="rt"><span class="rn">${x.name}</span>
-      <span class="rs">${std.split(" ").length} strings · ${acc(letters(std))}</span></span><span class="chev">›</span></button>`;
+    s += `<button class="row ${x.id === instId ? "on" : ""} ${PRO ? "" : "locked"}" onclick="pickInstrument('${x.id}')"><span class="rt"><span class="rn">${x.name}</span>
+      <span class="rs">${std.split(" ").length} strings · ${acc(letters(std))}</span></span>${PRO ? `<span class="chev">›</span>` : `<span class="tag">pro</span>`}</button>`;
   }
   document.getElementById("plist").innerHTML = s;
 }
@@ -464,9 +472,11 @@ function showTunings(id) {
 }
 function pickInstrument(id) {
   if (id === null) { stopTone(); instId = null; resetGuide(); save(); closePicker(); render(); return; }
+  if (!PRO) return;                 // Standard: instruments are locked
   showTunings(id);
 }
 function pickTuning(id, k) {
+  if (!PRO) return;
   stopTone(); instId = id; tuning = k; str = 0; resetGuide(); save(); closePicker(); render(); warmStrings();
 }
 function resetGuide() { lock = -1; target = -1; tuned = new Set(); inTuneSince = 0; }
