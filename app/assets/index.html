@@ -141,7 +141,11 @@
   /* singing trainer */
   .tabs { flex: none; display: flex; background: var(--card); border: 1px solid var(--faint); border-radius: 999px; padding: 3px; margin-bottom: 6px; box-shadow: 0 2px 8px var(--shadow); }
   .tabs button { border: none; background: none; padding: 5px 16px; border-radius: 999px; font-size: 16px; }
+  .tabs button { transition: background .15s, color .15s; }
   .tabs button.on { background: var(--accent); color: var(--card); }
+  /* every trainer button flashes oxblood while pressed */
+  .sbtn, .lstrings button, .chip { transition: background .12s, color .12s, border-color .12s; }
+  .sbtn:active, #singView .lstrings button:active, .chip:active, .tabs button:active { background: var(--accent); border-color: var(--accent); color: var(--card); }
   .prompt { flex: none; font-size: clamp(24px, 4.2vh, 32px); font-weight: 500; text-align: center; line-height: 1.15; }
   .psub { flex: none; font-style: italic; color: var(--soft); text-align: center; font-size: 17px; }
   .psub sub, .prompt sub { font-size: .6em; vertical-align: baseline; }
@@ -747,6 +751,10 @@ function stopSingSound() {
 // play the question: the root note, or the chord rolled upward then held. In drone mode it keeps sounding (headphones!)
 function playPrompt() {
   if (!ex) return;
+  try { playPromptSound(); } catch (e) { quietUntil = 0; }
+  renderSing();
+}
+function playPromptSound() {
   stopSingSound();
   const drone = singCfg.mode === "drone";
   let len = 0;
@@ -758,7 +766,6 @@ function playPrompt() {
     else { ex.tones.forEach((m, i) => singNote(m, i * 0.45, (n - i) * 0.45 + 1.1, 0.24)); len = n * 0.45 + 1.1; }
   }
   quietUntil = drone ? 0 : performance.now() + len * 1000 + 300;   // don't mistake our own note for your voice
-  renderSing();
 }
 function hearNote(m) {
   if (singCfg.mode !== "drone") stopSingSound();
@@ -778,10 +785,15 @@ function newExercise(force = {}) {
     ex = { kind: "chord", id, name, st, tones: st.map(x => root + x), step: 0 };
   }
   ex.done = new Set(); ex.finished = false; holdSince = 0; trail = [];
-  drawLadder(); playPrompt();
+  drawLadder(); renderSing(); playPrompt();
 }
 function skipExercise() { if (ex && !ex.finished) singStats.streak = 0; newExercise(); }
-function setDrill(d) { singCfg.drill = d; save(); newExercise(); }
+function setDrill(d) {
+  singCfg.drill = d; save();
+  document.getElementById("tabInt").classList.toggle("on", d === "int");     // switch the tabs right away
+  document.getElementById("tabChord").classList.toggle("on", d === "chord");
+  newExercise();
+}
 const promptLine = () => !ex ? "" : ex.kind === "int"
   ? `now sing the ${intName(ex.iv)} ${ex.down ? "below" : "above"}`
   : `sing the ${DEGREE[ex.st[ex.step]][1]} · ${acc(pc(ex.tones[ex.step]))}`;
@@ -1012,6 +1024,7 @@ function render() {
 }
 
 drawWheel(); drawPiano(); drawGauge(); render(); warmStrings();
+document.addEventListener("touchstart", () => {}, { passive: true });   // lets iPhones show the pressed (:active) colour
 
 // Offline support when served from the website (not needed inside the Android app)
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {

@@ -193,6 +193,13 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     newExercise({ iv: 5, root: 57 }); skipExercise(); check("skipping resets the streak", singStats.streak === 0 && singStats.best === 2);
     clearTimeout(nextTimer);
     setDrill("chord"); newExercise({ chord: "maj", root: 50 }); quietUntil = 0;
+    setDrill("int"); check("tapping Intervals turns it red and Chord tones white", els.tabInt.classList.contains("on") && !els.tabChord.classList.contains("on"));
+    setDrill("chord"); check("tapping Chord tones swaps them", els.tabChord.classList.contains("on") && !els.tabInt.classList.contains("on"));
+    const realOsc = ctx.createOscillator; ctx.createOscillator = () => { throw new Error("audio hiccup"); };
+    setDrill("int");
+    check("even if the sound fails, the tabs and question still update", els.tabInt.classList.contains("on") && !els.tabChord.classList.contains("on") && els.prompt.innerHTML.startsWith("Sing a"));
+    ctx.createOscillator = realOsc; setDrill("chord");
+    newExercise({ chord: "maj", root: 50 }); quietUntil = 0;
     check("D major: D3 F♯3 A3, tabs switch", ex.tones.join() === "50,54,57" && els.prompt.innerHTML.includes("major") && els.tabChord.classList.contains("on"));
     check("asks for the root first", els.chips.innerHTML.includes('class=" on"') || els.chips.innerHTML.includes('class="on"') || els.chips.innerHTML.includes(' on"'));
     singHear(midiF(50), 5000); singHear(midiF(50), 5700);
