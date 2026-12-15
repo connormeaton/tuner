@@ -172,6 +172,8 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     setSound("synth"); check("built-in tones: back to the synthesised banjo", !cur.rec && cur.v === VOICES.banjo); setSound("recorded"); closePicker();
     stopTone(); delete ready.banjo;
     pickInstrument(null); check("Chromatic brings back the circle and piano", !document.body.classList.contains("inst") && els.instBtn.innerHTML.includes("Chromatic"));
+    openAbout(); check("about: how to use, credits and the support button", els.ptitle.innerHTML.startsWith("About Tonus") && els.plist.innerHTML.includes("Fluid R3") && els.plist.innerHTML.includes('href="https://paypal.me/connormeaton"') && els.plist.innerHTML.includes("Choose your instrument"));
+    check("back button closes the about sheet", handleBack() === true && !els.sheet.classList.contains("open"));
   `);
   // ---- Standard edition: the same page with instruments locked ----
   localStorage.d.tuner_v1 = JSON.stringify({ inst: "banjo", tuning: 1 });
@@ -184,6 +186,7 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     pickInstrument("guitar"); pickTuning("guitar", 0);
     check("tapping a locked instrument does nothing", instId === null && !els.ptitle.innerHTML.startsWith("Guitar"));
     selectNote(0); check("Standard still plays chromatic tones", playing && near(sounding, 261.6256)); stopTone();
+    openAbout(); check("Standard's about leaves out instruments", !els.plist.innerHTML.includes("Choose your instrument") && els.plist.innerHTML.includes("Support this app")); closePicker();
   `); })();
   process.exit(failures ? 1 : 0);
 })();
