@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -60,13 +61,14 @@ public class MainActivity extends Activity {
                 });
             }
         });
+        web.addJavascriptInterface(new Bars(), "TonusBars");   // the page's light/dark setting colours the system bars
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
     }
 
     private void setBars(boolean dark) {
         Window w = getWindow();
-        int bg = Color.parseColor(dark ? "#1D1815" : "#F5ECDC");
+        int bg = Color.parseColor(dark ? "#1B1715" : "#F5ECDC");
         w.setStatusBarColor(bg);
         w.setNavigationBarColor(bg);
         int flags = 0;
@@ -76,6 +78,11 @@ public class MainActivity extends Activity {
         }
         w.getDecorView().setSystemUiVisibility(flags);
         web.setBackgroundColor(bg);
+    }
+
+    private class Bars {
+        @JavascriptInterface
+        public void set(final boolean dark) { runOnUiThread(() -> setBars(dark)); }
     }
 
     @Override

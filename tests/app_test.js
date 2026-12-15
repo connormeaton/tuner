@@ -1,7 +1,7 @@
 // Quick checks for the tuner page (run: node tests/app_test.js)
 const fs = require("fs"), path = require("path");
 const html = fs.readFileSync(path.join(__dirname, "..", "app", "assets", "index.html"), "utf8");
-const js = html.split("<script>").at(-1).split("</script>")[0];   // the app's main script
+const js = html.split("<script>").at(-1).split("</script>")[0];   // the app's main script (the head has a small theme one)
 
 const cl = () => ({ _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); },
   toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); }, contains(c) { return this._s.has(c); } });
@@ -159,8 +159,10 @@ global.peek = src => eval(src);   // later async checks run inside the page's sc
     check("cello plays a sustained bowed tone, rich in overtones", cur.v === VOICES.bowed && lastWave.imag.length > 20 && near(sounding, 65.4064));
     selectString(3); check("bowed tone glides between strings without restarting", near(log.at(-1)[1], 220) && log.filter(e => e[0] === "start").length === starts0 + 1);
     stopTone();
-    // settings: the sound (no dark mode: Tonus is always light)
-    openSettings(); check("settings: just the sound, no appearance choice", els.plist.innerHTML.includes("Recorded instruments") && !els.plist.innerHTML.includes("Match phone")); closePicker();
+    // settings: light/dark and the sound
+    openSettings(); check("settings: appearance (match phone by default) and sound", els.plist.innerHTML.includes("Match phone") && els.plist.innerHTML.includes("Recorded instruments") && theme === "auto");
+    setTheme("dark"); check("dark mode switches the page's palette and is remembered", document.documentElement.classList.contains("dark") && JSON.parse(localStorage.d.tuner_v1).theme === "dark");
+    setTheme("light"); check("light mode switches it back", !document.documentElement.classList.contains("dark")); setTheme("auto"); closePicker();
     check("every instrument has a recording, and chromatic has the harmonium", INSTRUMENTS.every(x => RECORDED[x.id]) && RECORDED.chromatic === "reed_organ");
     { const set = { 64: { tune: -0.1 }, 67: { tune: 0.05 } }, r = recordingFor(set, 329.6276);
       check("a recording is corrected by its measured tuning: E4 from a recording 10 cents flat", r.buf === set[64] && Math.abs(r.rate - Math.pow(2, 0.1 / 12)) < 1e-6); }

@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Tonus</title>
 <meta name="theme-color" content="#f5ecdc">
+<script>  // dark before the first paint, so the page never flashes light
+  try { const t = (JSON.parse(localStorage.getItem("tuner_v1") || "{}") || {}).theme;
+    if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark"); } catch (e) {}
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tonus">
@@ -19,6 +23,10 @@
   :root { --paper:#f5ecdc; --card:#fdf7ec; --ink:#2b221c; --soft:#685a4c; --faint:#ae9f8b; --deep:#efe1c8;
           --rule:#e8dac3; --accent:#7b2f3a; --green:#6f8a68; --tan:#a37a4a; --shadow:rgba(120,85,40,.10); --glow:#fffaf0;
           --keyw:#fdf7ec; --keyb:#2b221c; --keyline:#685a4c; --keytext:#ae9f8b; }
+  /* dark: warm charcoal with a deep sage accent */
+  :root.dark { --paper:#1b1715; --card:#25201c; --ink:#f1e8da; --soft:#b8aa98; --faint:#7d7063; --deep:#121010;
+               --rule:#362e28; --accent:#8aa07c; --green:#93ad8a; --tan:#c49a68; --shadow:rgba(0,0,0,.35); --glow:#2a231e; color-scheme: dark;
+               --keyw:#e6dac6; --keyb:#1a1412; --keyline:#4a3e35; --keytext:#8a7b6c; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
   html, body { height: 100%; }
   /* One screen, no scrolling: everything sizes itself to the visible height */
@@ -332,7 +340,20 @@ const tun = () => inst().tunings[Math.min(tuning, inst().tunings.length - 1)];
 const strings = () => tun()[1].split(" ").map(parseNote);
 const num = i => strings().length - i;                       // string number: highest-pitched side is 1
 let sound = saved.sound === "synth" ? "synth" : "recorded";
-function save() { localStorage.setItem(KEY, JSON.stringify({ note, octave, inst: instId, tuning, str, sound })); }
+let theme = ["light", "dark"].includes(saved.theme) ? saved.theme : "auto";   // auto follows the phone
+function save() { localStorage.setItem(KEY, JSON.stringify({ note, octave, inst: instId, tuning, str, theme, sound })); }
+// ---------- light or dark ----------
+const darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+const isDark = () => theme === "dark" || (theme === "auto" && !!(darkQuery && darkQuery.matches));
+function applyTheme() {
+  const dark = isDark();
+  document.documentElement.classList.toggle("dark", dark);
+  const bg = dark ? "#1b1715" : "#f5ecdc", m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute("content", bg);
+  try { if (window.TonusBars) TonusBars.set(dark); } catch (e) {}           // Android: status and navigation bars
+}
+if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener("change", () => { if (theme === "auto") applyTheme(); });
+function setTheme(t) { theme = t; save(); applyTheme(); openSettings(); }
 
 // ---------- sound: warm, overtone-rich voices (a phone speaker can't play deep bass, but the ear
 // hears a low note's true pitch from its overtones, so low strings stay audible at exact pitch) ----------
@@ -558,7 +579,9 @@ function openSettings() {
   document.getElementById("ptitle").innerHTML = "Settings";
   document.getElementById("pback").style.visibility = "hidden";
   const chip = (on, label, call) => `<button class="chip ${on ? "on" : ""}" onclick="${call}">${label}</button>`;
-  const s = settingsSound(chip);
+  const s = `<div class="grp">appearance</div><div class="chips">` +
+    [["auto", "Match phone"], ["light", "Light"], ["dark", "Dark"]].map(([t, l]) => chip(theme === t, l, `setTheme('${t}')`)).join("") + `</div>` +
+    settingsSound(chip);
   document.getElementById("plist").innerHTML = s;
   document.getElementById("sheet").classList.add("open");
 }
@@ -874,7 +897,7 @@ function render() {
   document.getElementById("wheel").classList.toggle("playing", playing);
 }
 
-drawWheel(); drawPiano(); drawGauge(); render(); warmStrings(); warmRecorded();
+applyTheme(); drawWheel(); drawPiano(); drawGauge(); render(); warmStrings(); warmRecorded();
 
 // Offline support when served from the website (not needed inside the Android app)
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
