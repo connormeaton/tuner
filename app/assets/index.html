@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Tonus</title>
 <meta name="theme-color" content="#f5ecdc">
+<script>  // dark before the first paint, so the page never flashes light
+  try { const t = (JSON.parse(localStorage.getItem("tuner_v1") || "{}") || {}).theme;
+    if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark"); } catch (e) {}
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tonus">
@@ -17,14 +21,19 @@
   @font-face { font-family: "Cinzel Decorative"; src: url(fonts/CinzelDecorative-Regular.ttf); font-weight: 400; }
   @font-face { font-family: "EB Garamond"; src: url(fonts/EBGaramond-Italic.ttf); font-weight: 400 800; font-style: italic; }
   :root { --paper:#f5ecdc; --card:#fdf7ec; --ink:#2b221c; --soft:#685a4c; --faint:#ae9f8b; --deep:#efe1c8;
-          --rule:#e8dac3; --accent:#7b2f3a; --green:#6f8a68; --tan:#a37a4a; --shadow:rgba(120,85,40,.10); }
+          --rule:#e8dac3; --accent:#7b2f3a; --green:#6f8a68; --tan:#a37a4a; --shadow:rgba(120,85,40,.10); --glow:#fffaf0;
+          --keyw:#fdf7ec; --keyb:#2b221c; --keyline:#685a4c; --keytext:#ae9f8b; }
+  /* dark: the same parlour by lamplight. The oxblood lifts to a rose so it reads on the dark ground */
+  :root.dark { --paper:#1d1815; --card:#2a2320; --ink:#f0e5d3; --soft:#c0ae97; --faint:#85766a; --deep:#141010;
+               --rule:#3a302a; --accent:#d4808b; --green:#8fb187; --tan:#c49a68; --shadow:rgba(0,0,0,.35); --glow:#2c241f; color-scheme: dark;
+               --keyw:#e6dac6; --keyb:#1a1412; --keyline:#4a3e35; --keytext:#8a7b6c; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
   html, body { height: 100%; }
   /* One screen, no scrolling: everything sizes itself to the visible height */
   body { margin: 0; color: var(--ink); line-height: 1.4; overflow: hidden;
          height: 100vh; height: 100dvh; display: flex; flex-direction: column;
          padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
-         background: radial-gradient(900px 600px at 20% -10%, #fffaf0 0%, rgba(255,250,240,0) 60%),
+         background: radial-gradient(900px 600px at 20% -10%, var(--glow) 0%, transparent 60%),
                      linear-gradient(180deg, var(--paper) 0%, var(--deep) 100%);
          font-family: "EB Garamond", "Noto Serif", Georgia, serif; font-size: 17px; }
   button { font-family: inherit; color: inherit; }
@@ -37,7 +46,10 @@
                 background: var(--card); border: 1px solid var(--faint); box-shadow: 0 2px 10px var(--shadow); transition: all .2s; }
   .mode svg { width: 26px; height: 26px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .mode:active .disc { transform: scale(.94); }
-  body.listen .mode .disc { background: var(--accent); border-color: var(--accent); box-shadow: 0 3px 12px rgba(123,47,58,.3); }
+  body.listen .mode .disc { background: var(--accent); border-color: var(--accent); box-shadow: 0 3px 12px var(--shadow); }
+  .mode.gear .disc { width: 42px; height: 42px; }
+  .mode.gear svg { width: 22px; height: 22px; stroke: var(--soft); }
+  .mode.gear .knob { fill: var(--card); }
   body.listen .mode svg { stroke: var(--card); }
 
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 480px; margin: 0 auto; padding: 10px 20px 10px; }
@@ -103,10 +115,10 @@
   .octave span i { color: var(--soft); }
 
   .piano { flex: none; display: block; width: 100%; height: clamp(76px, 17vh, 150px); filter: drop-shadow(0 2px 6px var(--shadow)); }
-  .piano .white rect { fill: var(--card); stroke: var(--soft); stroke-width: 1.2; }
-  .piano .black rect { fill: var(--ink); }
+  .piano .white rect { fill: var(--keyw); stroke: var(--keyline); stroke-width: 1.2; }
+  .piano .black rect { fill: var(--keyb); }
   .piano .key.on rect { fill: var(--accent); }
-  .piano text { font-size: 14px; fill: var(--faint); text-anchor: middle; pointer-events: none; font-style: italic; }
+  .piano text { font-size: 14px; fill: var(--keytext); text-anchor: middle; pointer-events: none; font-style: italic; }
   .piano .key.on text { fill: var(--card); }
   .tip { flex: none; text-align: center; color: var(--faint); font-style: italic; font-size: 15px; margin: 2px 0 4px; }
 
@@ -166,6 +178,10 @@
   /* Standard edition: instruments shown but locked */
   .row.locked .rn, .row.locked .rs { opacity: .5; }
   .tag { font-size: 13px; font-style: italic; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0 9px; line-height: 1.5; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 4px 2px; }
+  .chip { border: 1px solid var(--faint); background: var(--card); border-radius: 999px; padding: 7px 16px; font-size: 17px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: var(--card); }
+  .snote { font-size: 14px; font-style: italic; color: var(--soft); margin: 8px 8px 0; line-height: 1.3; }
   .pronote { text-align: center; font-style: italic; color: var(--soft); font-size: 16px; margin: 12px 10px 2px; }
   .pronote b { font-family: "Cinzel Decorative", serif; font-weight: 400; color: var(--ink); font-style: normal; letter-spacing: .04em; }
 </style>
@@ -173,6 +189,9 @@
 <body>
 <header>
   <h1>Tonus</h1>
+  <button class="mode gear" onclick="openSettings()" aria-label="settings">
+    <span class="disc"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" class="knob"/><circle cx="15.5" cy="12" r="2.2" class="knob"/><circle cx="7.5" cy="17" r="2.2" class="knob"/></svg></span>
+  </button>
   <button class="mode" id="modeBtn" onclick="toggleListen()" aria-label="listen with the microphone">
     <span class="disc">
       <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></svg>
@@ -300,7 +319,21 @@ const inst = () => instId && byId(instId);
 const tun = () => inst().tunings[Math.min(tuning, inst().tunings.length - 1)];
 const strings = () => tun()[1].split(" ").map(parseNote);
 const num = i => strings().length - i;                       // string number: highest-pitched side is 1
-function save() { localStorage.setItem(KEY, JSON.stringify({ note, octave, inst: instId, tuning, str })); }
+let theme = ["light", "dark"].includes(saved.theme) ? saved.theme : "auto";   // auto follows the phone
+let sound = saved.sound === "synth" ? "synth" : "recorded";
+function save() { localStorage.setItem(KEY, JSON.stringify({ note, octave, inst: instId, tuning, str, theme, sound })); }
+// ---------- light or dark ----------
+const darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+const isDark = () => theme === "dark" || (theme === "auto" && !!(darkQuery && darkQuery.matches));
+function applyTheme() {
+  const dark = isDark();
+  document.documentElement.classList.toggle("dark", dark);
+  const bg = dark ? "#1d1815" : "#f5ecdc", m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute("content", bg);
+  try { if (window.TonusBars) TonusBars.set(dark); } catch (e) {}           // Android: status and navigation bars
+}
+if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener("change", () => { if (theme === "auto") applyTheme(); });
+function setTheme(t) { theme = t; save(); applyTheme(); openSettings(); }
 
 // ---------- sound: warm, overtone-rich voices (a phone speaker can't play deep bass, but the ear
 // hears a low note's true pitch from its overtones, so low strings stay audible at exact pitch) ----------
@@ -410,6 +443,84 @@ function makePluck(c, v) {
     },
     stop(t) { clearInterval(timer); srcs.forEach(({ s }) => s.stop(t)); } };
 }
+// ---------- real recordings: the Fluid R3 soundfont (CC BY 3.0). Each string's own note was recorded, and each
+// recording's pitch was measured when packed (tools/build_samples.py), so it is corrected here to play exactly in tune.
+// Held sounds (harmonium, bowed strings) loop seamlessly; plucked ones are re-plucked like the built-in voices. ----------
+const RECORDED = {
+  chromatic: "reed_organ", guitar: "acoustic_guitar_steel", bass: "electric_bass_finger", uke: "acoustic_guitar_nylon",
+  dobro: "acoustic_guitar_steel", banjo: "banjo", longneck: "banjo", tenor: "banjo", plectrum: "banjo",
+  mandolin: "acoustic_guitar_steel", mandola: "acoustic_guitar_steel", bouzouki: "acoustic_guitar_steel",
+  violin: "violin", viola: "viola", cello: "cello", dbass: "contrabass", dulcimer: "dulcimer",
+};
+const HELD = new Set(["reed_organ", "violin", "viola", "cello", "contrabass"]);
+const recFile = () => sound === "recorded" ? RECORDED[instId || "chromatic"] || null : null;
+const decoded = {}, ready = {};
+function loadScript(src) {
+  return new Promise((ok, fail) => { const t = document.createElement("script"); t.src = src; t.onload = ok; t.onerror = fail; document.head.appendChild(t); });
+}
+function samplesFor(file) {
+  if (decoded[file]) return decoded[file];
+  return decoded[file] = (async () => {
+    if (!(window.SAMPLES && SAMPLES[file])) await loadScript(`samples/${file}.js`);
+    const c = audio(), out = {}, tune = (window.SAMPLE_TUNE || {})[file] || {};
+    await Promise.all(Object.entries(SAMPLES[file]).map(async ([m, b64]) => {
+      const bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const buf = prepare(await new Promise((ok, fail) => c.decodeAudioData(bytes.buffer, ok, fail)), HELD.has(file));
+      buf.tune = tune[m] || 0; out[m] = buf;
+    }));
+    return (ready[file] = out);
+  })().catch(e => { delete decoded[file]; throw e; });
+}
+// load the current instrument's recordings in the background; if a tone is already sounding, switch it over
+function warmRecorded() {
+  const f = recFile(); if (!f || ready[f]) return;
+  try { samplesFor(f).then(() => { if (playing && recFile() === f && cur && !cur.rec) startTone(); }).catch(() => {}); } catch (e) {}
+}
+const OFFSET = .3, XF = .3;
+// the same loudness for every recording, and for held sounds a seamless loop (the end cross-faded into the start)
+function prepare(buf, held) {
+  const r = buf.sampleRate, a = Math.round((held ? .5 : .02) * r), b = Math.round((held ? buf.duration - .2 : .6) * r);
+  let q = 0, n = 0;
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) { const d = buf.getChannelData(ch); for (let i = a; i < b; i++) { q += d[i] * d[i]; n++; } }
+  const k = .026 / Math.max(Math.sqrt(q / n), 1e-4);
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] *= k; }
+  if (!held) return buf;
+  const s = Math.round((OFFSET + XF) * r), e = Math.round((buf.duration - .15) * r), x = Math.round(XF * r);
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let j = 0; j < x; j++) { const w = j / x; d[e - x + j] = d[e - x + j] * Math.cos(w * Math.PI / 2) + d[s - x + j] * Math.sin(w * Math.PI / 2); }
+  }
+  buf.loopFrom = s / r; buf.loopTo = e / r;
+  return buf;
+}
+// exact playback rate: the recording nearest the note, shifted by the difference and by its own measured error
+function recordingFor(set, f) {
+  const m = 69 + 12 * Math.log2(f / A4), keys = Object.keys(set).map(Number);
+  const k = keys.reduce((a, b) => Math.abs(b - m) < Math.abs(a - m) ? b : a);
+  return { buf: set[k], rate: Math.pow(2, (m - k - set[k].tune) / 12) };
+}
+function makeSample(c, file, v) {
+  const set = ready[file], held = HELD.has(file), out = c.createGain();
+  out.gain.value = held ? 5.5 : 6.5; out.connect(c.destination);
+  let timer = null, srcs = [];
+  const start = f => {
+    const { buf, rate } = recordingFor(set, f), s = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
+    s.buffer = buf; s.playbackRate.value = rate;
+    if (held) { s.loop = true; s.loopStart = buf.loopFrom; s.loopEnd = buf.loopTo; }
+    g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(1, t, held ? .06 : .003);
+    s.connect(g); g.connect(out); s.start(t, held ? OFFSET : 0);
+    srcs.push({ s, g }); s.onended = () => { srcs = srcs.filter(x => x.s !== s); };
+  };
+  const fadeOld = () => { const t = c.currentTime; srcs.forEach(({ s, g }) => { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.setTargetAtTime(0, t, .05); try { s.stop(t + .4); } catch (e) {} }); };
+  return { v, out, rec: file,
+    play(f) {
+      fadeOld(); start(f);
+      clearInterval(timer);
+      if (!held) timer = setInterval(() => { fadeOld(); start(f); }, (v.every || 2.2) * 1000);
+    },
+    stop(t) { clearInterval(timer); srcs.forEach(({ s }) => { try { s.stop(t); } catch (e) {} }); } };
+}
 function release(o) {
   const t = ctx.currentTime;
   o.out.gain.cancelScheduledValues(t); o.out.gain.setValueAtTime(o.out.gain.value, t); o.out.gain.linearRampToValueAtTime(0, t + 0.08);
@@ -417,9 +528,10 @@ function release(o) {
 }
 function startTone() {
   session("playback");   // iPhone: play even in silent mode
-  const c = audio(), f = toneFreq(), v = voiceOf();
-  if (cur && cur.v !== v) { release(cur); cur = null; }
-  if (!cur) cur = v.kind === "pluck" ? makePluck(c, v) : makeWave(c, v);
+  const c = audio(), f = toneFreq(), v = voiceOf(), file = recFile(), rec = file && ready[file] ? file : null;
+  if (cur && (cur.v !== v || (cur.rec || null) !== rec)) { release(cur); cur = null; }
+  if (!cur) cur = rec ? makeSample(c, rec, v) : v.kind === "pluck" ? makePluck(c, v) : makeWave(c, v);
+  if (file && !rec) warmRecorded();                     // still loading: the built-in voice plays until it's ready
   cur.play(f); sounding = f;
   playing = true; render();
 }
@@ -443,6 +555,20 @@ function openPicker() {
   if (inst()) showTunings(instId); else showInstruments();
   document.getElementById("sheet").classList.add("open");
 }
+function openSettings() {
+  document.getElementById("ptitle").innerHTML = "Settings";
+  document.getElementById("pback").style.visibility = "hidden";
+  const chip = (on, label, call) => `<button class="chip ${on ? "on" : ""}" onclick="${call}">${label}</button>`;
+  let s = `<div class="grp">appearance</div><div class="chips">` +
+    [["auto", "Match phone"], ["light", "Light"], ["dark", "Dark"]].map(([t, l]) => chip(theme === t, l, `setTheme('${t}')`)).join("") + `</div>`;
+  s += settingsSound(chip);
+  document.getElementById("plist").innerHTML = s;
+  document.getElementById("sheet").classList.add("open");
+}
+const settingsSound = chip => `<div class="grp">sound</div><div class="chips">` +
+  [["recorded", "Recorded instruments"], ["synth", "Built-in tones"]].map(([k, l]) => chip(sound === k, l, `setSound('${k}')`)).join("") + `</div>` +
+  `<div class="snote">Recordings from the Fluid R3 soundfont by Frank Wen (CC BY 3.0), each measured and corrected to play exactly in tune. Built-in tones work offline straight away.</div>`;
+function setSound(k) { sound = k; save(); openSettings(); if (playing) startTone(); warmRecorded(); }
 function closePicker() { document.getElementById("sheet").classList.remove("open"); }
 const pickerOpen = () => document.getElementById("sheet").classList.contains("open");
 function showInstruments() {
@@ -471,13 +597,13 @@ function showTunings(id) {
   }).join("");
 }
 function pickInstrument(id) {
-  if (id === null) { stopTone(); instId = null; resetGuide(); save(); closePicker(); render(); return; }
+  if (id === null) { stopTone(); instId = null; resetGuide(); save(); closePicker(); render(); warmRecorded(); return; }
   if (!PRO) return;                 // Standard: instruments are locked
   showTunings(id);
 }
 function pickTuning(id, k) {
   if (!PRO) return;
-  stopTone(); instId = id; tuning = k; str = 0; resetGuide(); save(); closePicker(); render(); warmStrings();
+  stopTone(); instId = id; tuning = k; str = 0; resetGuide(); save(); closePicker(); render(); warmStrings(); warmRecorded();
 }
 function resetGuide() { lock = -1; target = -1; tuned = new Set(); inTuneSince = 0; }
 
@@ -727,7 +853,7 @@ function render() {
   document.getElementById("wheel").classList.toggle("playing", playing);
 }
 
-drawWheel(); drawPiano(); drawGauge(); render(); warmStrings();
+applyTheme(); drawWheel(); drawPiano(); drawGauge(); render(); warmStrings(); warmRecorded();
 
 // Offline support when served from the website (not needed inside the Android app)
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {

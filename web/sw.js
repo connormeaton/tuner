@@ -37,5 +37,9 @@ self.addEventListener("fetch", e => {
     );
     return;
   }
-  e.respondWith(caches.match(req).then(hit => hit || fetch(req)));
+  // everything else from the cache; the instrument recordings are cached the first time they're used
+  e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
+    if (res.ok && req.url.includes("/samples/")) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+    return res;
+  })));
 });

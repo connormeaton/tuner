@@ -8,6 +8,7 @@ OUT=$SITE/tuner
 rm -rf "$OUT" && mkdir -p "$OUT/fonts" "$OUT/icons"
 cp app/assets/index.html "$OUT/"
 cp app/assets/fonts/EBGaramond.ttf app/assets/fonts/EBGaramond-Italic.ttf app/assets/fonts/CinzelDecorative-Regular.ttf app/assets/fonts/OFL*.txt "$OUT/fonts/"
+mkdir -p "$OUT/samples" && cp app/assets/samples/*.js "$OUT/samples/"
 cp web/manifest.webmanifest "$OUT/"
 cp web/icons/*.png "$OUT/icons/"
 # New cache name each publish so phones drop old cached files
