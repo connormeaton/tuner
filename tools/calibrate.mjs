@@ -9,11 +9,11 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "app", "assets");
-const HTTP = 8791, CDP = 9341, PROFILE = "/tmp/tonus-calibrate-profile";
+const HTTP = 8795, CDP = 9345, PROFILE = "/tmp/tonus-calibrate-profile";
 const server = spawn("python3", ["-m", "http.server", String(HTTP), "--bind", "127.0.0.1"], { cwd: ROOT, stdio: "ignore" });
 fs.rmSync(PROFILE, { recursive: true, force: true });
-const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROFILE}`, "about:blank"]);
-const done = code => { chrome.kill(); server.kill(); process.exit(code); };
+const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${PROFILE}`, "--autoplay-policy=no-user-gesture-required", "about:blank"]);
+const done = code => { chrome.kill("SIGKILL"); server.kill("SIGKILL"); process.exit(code); };
 for (let i = 0; i < 40; i++) { try { await fetch(`http://127.0.0.1:${CDP}/json`); break; } catch { await new Promise(r => setTimeout(r, 500)); } }
 const tabs = await (await fetch(`http://127.0.0.1:${CDP}/json`)).json();
 const ws = new WebSocket(tabs.find(t => t.type === "page").webSocketDebuggerUrl);
@@ -22,10 +22,17 @@ let id = 0; const pend = {};
 ws.onmessage = m => { const d = JSON.parse(m.data); if (pend[d.id]) { pend[d.id](d.result); delete pend[d.id]; } };
 const send = (method, params = {}) => new Promise(r => { pend[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
 const ev = async e => { const r = await send("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
-await send("Page.navigate", { url: `http://127.0.0.1:${HTTP}/index.html` }); await new Promise(r => setTimeout(r, 2500));
+for (let i = 0; i < 30; i++) { try { await fetch(`http://127.0.0.1:${HTTP}/index.html`); break; } catch { await new Promise(r => setTimeout(r, 300)); } }
+await send("Page.navigate", { url: `http://127.0.0.1:${HTTP}/index.html` });
+for (let i = 0; ; i++) {                       // wait for the app to be ready
+  await new Promise(r => setTimeout(r, 500));
+  try { if (await ev(`typeof samplesFor === "function"`)) break; } catch (e) {}
+  if (i > 40) { console.log("the page didn't load"); done(1); }
+}
 const files = fs.readdirSync(path.join(ROOT, "samples")).filter(f => f.endsWith(".js")).map(f => f.slice(0, -3));
 let bad = 0;
 for (const file of files) {
+  process.stdout.write(`${file} … `);
   const res = await ev(`(async () => {
     const set = await samplesFor(${JSON.stringify(file)}), held = HELD.has(${JSON.stringify(file)}), out = {};
     for (const k of Object.keys(set)) {
@@ -54,6 +61,7 @@ for (const file of files) {
   const p = path.join(ROOT, "samples", file + ".js"), src = fs.readFileSync(p, "utf8");
   const line = `(window.SAMPLE_TUNE = window.SAMPLE_TUNE || {})[${JSON.stringify(file)}] = ${JSON.stringify(tune)};`;
   fs.writeFileSync(p, src.replace(/^\(window\.SAMPLE_TUNE = .*$/m, line));
-  console.log(`${file}: ${Object.keys(tune).length} recordings, largest correction this pass ${worst.toFixed(1)} cents`);
+  console.log(`${Object.keys(tune).length} recordings, largest correction this pass ${worst.toFixed(1)} cents`);
 }
-done(bad ? 1 : 0);
+if (bad) console.log(`${bad} recording(s) too short-lived for the app's detector: kept the packing tool's measurement`);
+done(0);
