@@ -5,10 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Tonus</title>
 <meta name="theme-color" content="#f5ecdc">
-<script>  // dark before the first paint, so the page never flashes light
-  try { const t = (JSON.parse(localStorage.getItem("tuner_v1") || "{}") || {}).theme;
-    if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark"); } catch (e) {}
-</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tonus">
@@ -23,10 +19,6 @@
   :root { --paper:#f5ecdc; --card:#fdf7ec; --ink:#2b221c; --soft:#685a4c; --faint:#ae9f8b; --deep:#efe1c8;
           --rule:#e8dac3; --accent:#7b2f3a; --green:#6f8a68; --tan:#a37a4a; --shadow:rgba(120,85,40,.10); --glow:#fffaf0;
           --keyw:#fdf7ec; --keyb:#2b221c; --keyline:#685a4c; --keytext:#ae9f8b; }
-  /* dark: the same parlour by lamplight. The oxblood lifts to a rose so it reads on the dark ground */
-  :root.dark { --paper:#1d1815; --card:#2a2320; --ink:#f0e5d3; --soft:#c0ae97; --faint:#85766a; --deep:#141010;
-               --rule:#3a302a; --accent:#d4808b; --green:#8fb187; --tan:#c49a68; --shadow:rgba(0,0,0,.35); --glow:#2c241f; color-scheme: dark;
-               --keyw:#e6dac6; --keyb:#1a1412; --keyline:#4a3e35; --keytext:#8a7b6c; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
   html, body { height: 100%; }
   /* One screen, no scrolling: everything sizes itself to the visible height */
@@ -194,7 +186,7 @@
   .about li b { flex: none; width: 24px; padding-top: 3px; }
   .about li svg { width: 20px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .about li svg .f { fill: var(--accent); stroke: none; }
-  .about .credits { font-size: 14.5px; color: var(--soft); line-height: 1.5; }
+  .about .credits { font-size: 14.5px; color: var(--soft); line-height: 1.5; margin-top: 14px; text-align: center; }
   .support { text-align: center; margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--faint); }
   .support p { color: var(--soft); font-size: 16.5px; text-wrap: balance; margin: 0 8px 12px; }
   .supportbtn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; border-radius: 999px; background: var(--accent);
@@ -339,21 +331,8 @@ const inst = () => instId && byId(instId);
 const tun = () => inst().tunings[Math.min(tuning, inst().tunings.length - 1)];
 const strings = () => tun()[1].split(" ").map(parseNote);
 const num = i => strings().length - i;                       // string number: highest-pitched side is 1
-let theme = ["light", "dark"].includes(saved.theme) ? saved.theme : "auto";   // auto follows the phone
 let sound = saved.sound === "synth" ? "synth" : "recorded";
-function save() { localStorage.setItem(KEY, JSON.stringify({ note, octave, inst: instId, tuning, str, theme, sound })); }
-// ---------- light or dark ----------
-const darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-const isDark = () => theme === "dark" || (theme === "auto" && !!(darkQuery && darkQuery.matches));
-function applyTheme() {
-  const dark = isDark();
-  document.documentElement.classList.toggle("dark", dark);
-  const bg = dark ? "#1d1815" : "#f5ecdc", m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute("content", bg);
-  try { if (window.TonusBars) TonusBars.set(dark); } catch (e) {}           // Android: status and navigation bars
-}
-if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener("change", () => { if (theme === "auto") applyTheme(); });
-function setTheme(t) { theme = t; save(); applyTheme(); openSettings(); }
+function save() { localStorage.setItem(KEY, JSON.stringify({ note, octave, inst: instId, tuning, str, sound })); }
 
 // ---------- sound: warm, overtone-rich voices (a phone speaker can't play deep bass, but the ear
 // hears a low note's true pitch from its overtones, so low strings stay audible at exact pitch) ----------
@@ -579,9 +558,7 @@ function openSettings() {
   document.getElementById("ptitle").innerHTML = "Settings";
   document.getElementById("pback").style.visibility = "hidden";
   const chip = (on, label, call) => `<button class="chip ${on ? "on" : ""}" onclick="${call}">${label}</button>`;
-  let s = `<div class="grp">appearance</div><div class="chips">` +
-    [["auto", "Match phone"], ["light", "Light"], ["dark", "Dark"]].map(([t, l]) => chip(theme === t, l, `setTheme('${t}')`)).join("") + `</div>`;
-  s += settingsSound(chip);
+  const s = settingsSound(chip);
   document.getElementById("plist").innerHTML = s;
   document.getElementById("sheet").classList.add("open");
 }
@@ -596,27 +573,19 @@ const supportBlock = () => SUPPORT_URL ? `<div class="support"><p>Tonus is free.
   <a class="supportbtn" href="${SUPPORT_URL}" target="_blank" rel="noopener">Support this app</a></div>` : "";
 const ABOUT_ICONS = {
   play: `<path d="M7 4.5v15l13-7.5z" class="f"/>`,
-  inst: `<circle cx="12" cy="12" r="8"/><path d="M12 4v16M8 6v12M16 6v12"/>`,
   mic: `<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>`,
-  set: `<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>`,
 };
 function openAbout() {
   const li = (k, t) => `<li><b><svg viewBox="0 0 24 24">${ABOUT_ICONS[k]}</svg></b><span>${t}</span></li>`;
   document.getElementById("ptitle").innerHTML = "About Tonus<i>a tuner for any instrument</i>";
   document.getElementById("pback").style.visibility = "hidden";
   document.getElementById("plist").innerHTML = `<div class="about">
-    <p class="lead">Tonus gives you a true note to tune by, and listens as you play to tell you how close you are.</p>
-    <h4>How to use it</h4>
+    <p class="lead">A true note to tune by, and a needle to tell you how close you are.</p>
     <ul>
-      ${li("play", "Tap a note on the wheel or the keyboard to hear it. Tap it again to stop. The arrows change the octave.")}
-      ${PRO ? li("inst", "Choose your instrument from the button at the top, and pick a tuning: standard or one of the alternates. Tap a string to hear its note.") : ""}
-      ${li("mic", "Tap the microphone and play one note at a time, close to the phone. The needle shows whether you’re flat or sharp; centre it and you’re in tune." + (PRO ? " With an instrument chosen, it finds the string you’re playing." : ""))}
-      ${li("set", "Settings switches between light and dark, and between recorded instruments and built-in tones.")}
+      ${li("play", "Tap a note to hear it" + (PRO ? ", or choose an instrument and tap a string." : "."))}
+      ${li("mic", "Tap the microphone and play one note. Centre the needle and you’re in tune.")}
     </ul>
-    <h4>In tune</h4>
-    <p>Every note is tuned from A = 440 Hz in equal temperament, the standard for most music today. One cent is a hundredth of a half step: within about five cents, most ears hear the note as true.</p>
-    <h4>With thanks</h4>
-    <p class="credits">Recorded instruments: the Fluid R3 soundfont, Frank Wen (CC BY 3.0). Fonts: EB Garamond and Cinzel Decorative (SIL Open Font License).</p>
+    <p class="credits">Tuned to A = 440 Hz. Recordings: Fluid R3, Frank Wen (CC BY 3.0). Fonts: EB Garamond, Cinzel Decorative (OFL).</p>
     ${supportBlock()}
   </div>`;
   document.getElementById("sheet").classList.add("open");
@@ -905,7 +874,7 @@ function render() {
   document.getElementById("wheel").classList.toggle("playing", playing);
 }
 
-applyTheme(); drawWheel(); drawPiano(); drawGauge(); render(); warmStrings(); warmRecorded();
+drawWheel(); drawPiano(); drawGauge(); render(); warmStrings(); warmRecorded();
 
 // Offline support when served from the website (not needed inside the Android app)
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
